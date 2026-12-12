@@ -68,8 +68,8 @@ func TestFlow(t *testing.T) {
 func TestResize(t *testing.T) {
 	m := New(context.Background(), &fake{})
 	m.Update(m.Init()())
-	for _, w := range []int{1, 9, 22, 80} {
-		for _, h := range []int{1, 3, 5, 25} {
+	for _, w := range []int{1, 9, 22, 44, 80, 99, 100, 132} {
+		for _, h := range []int{1, 3, 5, 9, 15, 16, 25} {
 			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 			for _, k := range []tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyEnter}, key("j")} {
 				m.Update(k)
