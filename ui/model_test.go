@@ -81,3 +81,44 @@ func TestResize(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusTabs(t *testing.T) {
+	m := New(context.Background(), &fake{})
+	tab := tea.KeyMsg{Type: tea.KeyTab}
+	back := tea.KeyMsg{Type: tea.KeyShiftTab}
+	m.Update(tab)
+	tasks := []jira.Issue{{Key: "R-1", Status: "In Review"}, {Key: "T-1", Status: "To Do"}, {Key: "T-2", Status: "To Do"}}
+	m.Update(result{issues: tasks})
+	m.Update(tab)
+	if m.selected().Key != "T-1" || len(m.list.Items()) != 2 || strings.Contains(m.View(), "R-1") {
+		t.Fatal(m.View())
+	}
+	m.Update(key("j"))
+	m.Update(tab)
+	m.Update(tea.WindowSizeMsg{Width: 18, Height: 10})
+	if m.selected().Key != "R-1" || !strings.Contains(m.header(1), "In Review") {
+		t.Fatal(m.View())
+	}
+	m.Update(tab)
+	if m.activeTab != 0 {
+		t.Fatal("expected wrap to all")
+	}
+	m.Update(back)
+	m.Update(back)
+	if m.selected().Key != "T-2" {
+		t.Fatal(m.View())
+	}
+	m.Update(result{issues: []jira.Issue{tasks[2], tasks[1]}})
+	if m.selected().Key != "T-2" || m.activeTab != 1 {
+		t.Fatal(m.View())
+	}
+	m.Update(result{issues: tasks[:1]})
+	if m.activeTab != 0 || m.selected().Key != "R-1" {
+		t.Fatal(m.View())
+	}
+	m.Update(result{})
+	m.Update(back)
+	if len(m.list.Items()) != 0 {
+		t.Fatal(m.View())
+	}
+}

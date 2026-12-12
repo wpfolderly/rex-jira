@@ -190,18 +190,21 @@ func (m *Model) detailLines() []string {
 
 func (m *Model) header(count int) string {
 	badge := bold.Background(lavender).Foreground(lipgloss.AdaptiveColor{Light: "#ffffff", Dark: "#161627"}).Render(" JIRA ")
-	title := "Công việc của tôi"
-	if m.detail {
-		title = "Chi tiết"
-	}
 	position := ""
-	if count > 0 {
+	if count > 0 && m.width >= 36 && (m.detail || m.width >= 64) {
 		position = fmt.Sprintf(" %d / %d ", m.list.Index()+1, count)
 	}
-	if m.width < 32 {
-		title = ""
+	if m.width < 26 || (!m.detail && m.width < 64 && len(m.tabs) > 1) {
+		badge = ""
+	} else {
+		badge += "  "
 	}
-	return fill(badge+bold.Render("  "+title), m.width-len(position)) + ink(blue).Bold(true).Render(position)
+	width := m.width - lipgloss.Width(badge) - len(position)
+	title := m.tabBar(width)
+	if m.detail {
+		title = bold.Render("Chi tiết")
+	}
+	return badge + fill(title, width) + ink(blue).Bold(true).Render(position)
 }
 
 func (m *Model) footer(count int) string {
@@ -216,8 +219,7 @@ func (m *Model) footer(count int) string {
 	if count == 0 {
 		return actions
 	}
-	move, open := " chọn", " chi tiết"
-	key := "Enter"
+
 	if m.detail {
 		if m.read.message != "" && m.read.data.URL != "" {
 			return ink(amber).Render(m.read.message)
@@ -230,14 +232,13 @@ func (m *Model) footer(count int) string {
 		}
 		return hint("↑↓", " cuộn  ") + hint("Tab", " chọn link  ") + hint("o", " mở  ") + hint("Esc", " về  ") + actions
 	}
-	if m.width < 49 {
-		return hint("↑↓", "  ") + hint(key, "  ") + hint("r", "  ") + hint("q", "")
+	if m.width < 45 {
+		return hint("Tab", "  ") + hint("↑↓", "  ") + hint("Enter", "  ") + hint("r", "  ") + hint("q", "")
 	}
-	nav := "↑↓"
-	if m.width >= 52 {
-		nav = "↑↓ j/k"
+	if m.width < 63 {
+		return hint("Tab", " đổi cột  ") + hint("↑↓", " chọn  ") + hint("Enter", " mở  ") + hint("r", "  ") + hint("q", "")
 	}
-	return " " + hint(nav, move) + "   " + hint(key, open) + "   " + actions
+	return hint("Tab", " đổi cột   ") + hint("↑↓ j/k", " chọn   ") + hint("Enter", " chi tiết   ") + actions
 }
 
 func (m *Model) View() string {

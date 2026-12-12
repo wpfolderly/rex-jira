@@ -31,7 +31,7 @@ Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run
 | j / ↓ và k / ↑ | Di chuyển hoặc cuộn chi tiết |
 | Enter / Esc | Mở mô tả toàn màn hình / về danh sách |
 | PgUp / PgDn | Cuộn theo trang |
-| Tab / Shift+Tab | Chọn liên kết tiếp theo / trước đó |
+| Tab / Shift+Tab | Đổi tab trạng thái ở danh sách hoặc chọn liên kết trong chi tiết |
 | o hoặc Enter trong chi tiết | Mở liên kết đã chọn, mặc định mở issue trên Jira |
 | r | Làm mới, giữ dữ liệu cũ nếu lỗi |
 | q hoặc Ctrl+C | Thoát kể cả khi đang tải |
@@ -40,7 +40,7 @@ Khi mở chi tiết, ứng dụng tải mô tả và tệp đính kèm từ Jira
 
 Terminal màu hiển thị bản xem trước tối đa 12 ảnh bằng ký tự màu. Ảnh có tên khớp trong mô tả xuất hiện tại vị trí tham chiếu. Các tệp còn lại nằm ở cuối mô tả. Khi Jira không cung cấp ảnh thu nhỏ, dùng liên kết tệp để xem bản gốc. Emoji tùy chỉnh có thể hiện bằng tên ngắn.
 
-[Enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) dùng GET /rest/api/3/search/jql với Basic Auth, timeout 15 giây, không theo chuyển hướng. Chỉ lấy trang đầu tối đa 50 issue. Số đếm trên màn hình là vị trí trong trang này. Thời gian theo múi giờ máy chạy ứng dụng.
+[Enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) dùng GET /rest/api/3/search/jql với Basic Auth, timeout 15 giây, không theo chuyển hướng. Chỉ lấy trang đầu tối đa 50 issue. Tab Tất cả hiển thị toàn bộ trang. Các tab khác nhóm theo trạng thái hiện có trên trang, kèm số lượng issue. Vị trí bên phải tính trong tab đang chọn. Thời gian theo múi giờ máy chạy ứng dụng.
 
 ## Kiểm tra
 

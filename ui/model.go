@@ -21,6 +21,8 @@ type item struct{ jira.Issue }
 func (i item) FilterValue() string { return i.Key }
 
 type Model struct {
+	tabs                  []*statusTab
+	activeTab             int
 	read                  reader
 	source                Source
 	ctx                   context.Context
@@ -50,25 +52,6 @@ func (m *Model) selected() jira.Issue {
 	i, _ := m.list.SelectedItem().(item)
 	return i.Issue
 }
-func (m *Model) replace(issues []jira.Issue) {
-	key := m.selected().Key
-	items := make([]list.Item, len(issues))
-	idx := -1
-	for n, i := range issues {
-		items[n] = item{i}
-		if i.Key == key {
-			idx = n
-		}
-	}
-	if idx < 0 {
-		idx = 0
-		m.detail = false
-		m.offset = 0
-	}
-	m.list.SetItems(items)
-	m.list.Select(idx)
-}
-
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case loaded:
@@ -112,12 +95,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.Init()
 			}
 		case "tab", "shift+tab":
+			step := 1
+			if v.String() == "shift+tab" {
+				step = -1
+			}
 			if m.detail {
-				step := 1
-				if v.String() == "shift+tab" {
-					step = -1
-				}
 				m.cycle(step)
+			} else {
+				m.cycleTab(step)
 			}
 		case "pgdown", "pgup":
 			if m.detail {
