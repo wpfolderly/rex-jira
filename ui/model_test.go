@@ -1,0 +1,83 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"rex-jira/jira"
+	"strings"
+	"testing"
+)
+
+type fake struct{ calls int }
+
+func (f *fake) Fetch(context.Context) ([]jira.Issue, error) {
+	f.calls++
+	if f.calls > 1 {
+		return nil, errors.New("Thử lại")
+	}
+	return []jira.Issue{{Key: "AA-1", Summary: "\033[2J\n" + strings.Repeat("中文", 100)}, {Key: "AA-2", Summary: "Kiểm tra", Status: "Open", Priority: "High", Assignee: "Mai", Updated: "today"}}, nil
+}
+func key(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+func TestFlow(t *testing.T) {
+	f := &fake{}
+	m := New(context.Background(), f)
+	if _, cmd := m.Update(key("r")); cmd != nil || !strings.Contains(m.View(), "Đang tải") {
+		t.Fatal("duplicate load")
+	}
+	for _, k := range []tea.KeyMsg{key("q"), {Type: tea.KeyCtrlC}} {
+		if _, cmd := m.Update(k); cmd == nil {
+			t.Fatal("cannot quit")
+		}
+	}
+	m.Update(m.Init()())
+	if strings.Contains(m.View(), "\033[2J") {
+		t.Fatal("control sequence")
+	}
+	for _, k := range []tea.KeyMsg{key("j"), {Type: tea.KeyUp}, {Type: tea.KeyDown}, key("k"), key("j")} {
+		prev := m.list.Index()
+		m.Update(k)
+		if prev == m.list.Index() {
+			t.Fatal(k)
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	for _, s := range []string{"AA-2", "Kiểm tra", "Open", "High", "Mai", "today"} {
+		if !strings.Contains(m.View(), s) {
+			t.Fatal(m.View())
+		}
+	}
+	_, refresh := m.Update(key("r"))
+	if _, cmd := m.Update(key("r")); cmd != nil {
+		t.Fatal("overlap")
+	}
+	m.Update(refresh())
+	if !strings.Contains(m.View(), "Thử lại") || m.selected().Key != "AA-2" || !m.detail || f.calls != 2 {
+		t.Fatal(m.View())
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.detail {
+		t.Fatal("esc")
+	}
+	m.Update(result{})
+	if !strings.Contains(m.View(), "Không có") {
+		t.Fatal(m.View())
+	}
+}
+func TestResize(t *testing.T) {
+	m := New(context.Background(), &fake{})
+	m.Update(m.Init()())
+	for _, w := range []int{1, 9, 22, 80} {
+		for _, h := range []int{1, 3, 5, 25} {
+			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+			for _, k := range []tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyEnter}, key("j")} {
+				m.Update(k)
+				v := m.View()
+				if lipgloss.Width(v) > w || lipgloss.Height(v) != h {
+					t.Fatalf("%dx%d %q", w, h, v)
+				}
+			}
+		}
+	}
+}
