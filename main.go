@@ -5,12 +5,31 @@ import (
 	"fmt"
 	tea "github.com/charmbracelet/bubbletea"
 	"os"
-	"rex-jira/jira"
+
 	"rex-jira/ui"
+	"rex-jira/workspace"
 )
 
 func run() error {
-	client, err := jira.New(os.Getenv)
+	if len(os.Args) == 4 && os.Args[1] == "--agent" {
+		b, err := workspace.Read(os.Args[2])
+		if err != nil {
+			return err
+		}
+		return workspace.Launch(os.Args[3], b)
+	}
+	if len(os.Args) == 3 && os.Args[1] == "--brief" {
+		b, err := workspace.Read(os.Args[2])
+		if err != nil {
+			return err
+		}
+		_, err = tea.NewProgram(ui.NewBrief(context.Background(), b), tea.WithAltScreen()).Run()
+		return err
+	}
+	if len(os.Args) == 2 && (os.Args[1] == "--settings-read" || os.Args[1] == "--settings-save") {
+		return configure(os.Args[1] == "--settings-save")
+	}
+	client, err := configuredClient(len(os.Args) == 2 && os.Args[1] == "--sidebar")
 	if err != nil {
 		return err
 	}

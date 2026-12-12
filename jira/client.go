@@ -121,3 +121,18 @@ func (c *Client) get(ctx context.Context, path, accept string, limit int64) ([]b
 	}
 	return body, nil
 }
+
+// Verify checks that Jira recognizes the supplied credentials.
+func (c *Client) Verify(ctx context.Context) error {
+	body, err := c.get(ctx, "/rest/api/3/myself", "application/json", 1<<20)
+	if err != nil {
+		return err
+	}
+	var me struct {
+		AccountID string `json:"accountId"`
+	}
+	if json.Unmarshal(body, &me) != nil || me.AccountID == "" {
+		return errors.New("Jira không xác nhận được tài khoản.")
+	}
+	return nil
+}

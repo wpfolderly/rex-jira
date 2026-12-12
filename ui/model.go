@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"rex-jira/jira"
+	"rex-jira/workspace"
 )
 
 type Source interface {
@@ -21,6 +22,7 @@ type item struct{ jira.Issue }
 func (i item) FilterValue() string { return i.Key }
 
 type Model struct {
+	work            *workDialog
 	tabs            []*statusTab
 	activeTab       int
 	read            reader
@@ -43,6 +45,9 @@ func New(ctx context.Context, source Source) *Model {
 	return &Model{ctx: ctx, source: source, list: l, width: 80, height: 22, loading: true}
 }
 func (m *Model) Init() tea.Cmd {
+	if m.source == nil {
+		return nil
+	}
 	return func() tea.Msg {
 		issues, err := m.source.Fetch(m.ctx)
 		return result{issues, err}
@@ -54,6 +59,31 @@ func (m *Model) selected() jira.Issue {
 }
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case prepared:
+		if v.dialog != m.work {
+			return m, nil
+		}
+		d := m.work
+		d.pending = false
+		if v.err != nil {
+			d.message = v.err.Error()
+			return m, nil
+		}
+		d.brief = v.brief
+		d.repos = workspace.Repositories()
+		if len(d.repos) == 0 {
+			d.message = "Không tìm thấy repo. Đặt REX_JIRA_PROJECTS trỏ tới thư mục chứa các repo."
+		}
+		m.resizeWork()
+	case started:
+		if v.dialog == m.work {
+			if v.err == nil {
+				m.work = nil
+			} else {
+				m.work.starting = false
+				m.work.message = v.err.Error()
+			}
+		}
 	case loaded:
 		return m, m.loaded(v)
 	case thumbnail:
@@ -72,6 +102,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = max(1, v.Width)
 		m.height = max(1, v.Height)
+		if m.work != nil {
+			m.resizeWork()
+		}
 		m.list.SetSize(m.listWidth(), m.bodyHeight())
 		if m.detail {
 			m.renderReader()
@@ -87,9 +120,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.stopReader()
 		}
 	case tea.KeyMsg:
+		if m.work != nil {
+			return m, m.workKey(v)
+		}
+		if m.source == nil && (v.String() == "r" || v.String() == "esc") {
+			return m, nil
+		}
 		switch v.String() {
 		case "q", "ctrl+c":
 			return m, tea.Quit
+		case "w", "W":
+			return m, m.beginWork()
 		case "r":
 			if !m.loading {
 				m.loading = true

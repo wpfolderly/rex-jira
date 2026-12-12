@@ -215,7 +215,10 @@ func (m *Model) footer(count int) string {
 		return ink(coral).Render("! " + m.err.Error())
 	}
 	hint := func(key, label string) string { return ink(lavender).Bold(true).Render(key) + ink(muted).Render(label) }
-	actions := hint("r", " tải lại") + "   " + hint("q", " thoát")
+	if m.source == nil {
+		return hint("↑↓", " cuộn  ") + hint("Tab", " link  ") + hint("o", " mở  ") + hint("q", " thoát")
+	}
+	actions := hint("w", " workspace  ") + hint("r", " tải lại") + "   " + hint("q", " thoát")
 	if count == 0 {
 		return actions
 	}
@@ -227,21 +230,24 @@ func (m *Model) footer(count int) string {
 		if m.read.current >= 0 && m.read.current < len(m.read.doc.links) {
 			return hint("o mở  ", m.read.doc.links[m.read.current].target)
 		}
-		if m.width < 55 {
-			return hint("↑↓", "  ") + hint("Tab", " link  ") + hint("o", " mở  ") + hint("Esc", " về")
+		if m.width < 72 {
+			return hint("↑↓", "  ") + hint("Tab", " link  ") + hint("o", " mở  ") + hint("w", "  ") + hint("Esc", " về")
 		}
 		return hint("↑↓", " cuộn  ") + hint("Tab", " chọn link  ") + hint("o", " mở  ") + hint("Esc", " về  ") + actions
 	}
 	if m.width < 45 {
-		return hint("Tab", "  ") + hint("↑↓", "  ") + hint("Enter", "  ") + hint("r", "  ") + hint("q", "")
+		return hint("Tab", "  ") + hint("↑↓", "  ") + hint("Enter", "  ") + hint("w", "  ") + hint("r", "  ") + hint("q", "")
 	}
-	if m.width < 63 {
-		return hint("Tab", " đổi cột  ") + hint("↑↓", " chọn  ") + hint("Enter", " mở  ") + hint("r", "  ") + hint("q", "")
+	if m.width < 77 {
+		return hint("Tab", " đổi cột  ") + hint("↑↓", " chọn  ") + hint("Enter", " mở  ") + hint("w", "  ") + hint("r", "  ") + hint("q", "")
 	}
 	return hint("Tab", " đổi cột   ") + hint("↑↓ j/k", " chọn   ") + hint("Enter", " chi tiết   ") + actions
 }
 
 func (m *Model) View() string {
+	if m.work != nil {
+		return m.workView()
+	}
 	count := len(m.list.Items())
 	h := m.bodyHeight()
 	rows := make([]string, h)

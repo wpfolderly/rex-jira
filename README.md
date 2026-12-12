@@ -54,3 +54,24 @@ assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC
 ```
 
 Thử cả hai nhóm phím di chuyển, mở và đóng chi tiết, nhấn r liên tiếp, thu nhỏ rồi phóng to split pane và thoát. Kiểm tra shell hiện con trỏ và nhận phím bình thường.
+
+## Workspace theo task trong Rex
+
+Trong Rex, nhấn **⌘⇧J** để mở thanh Jira bên phải hoặc chuyển focus giữa Jira và pane làm việc. Cũng có thể chọn **Jira: Toggle sidebar** trong Command Palette. Khi chưa có cấu hình hoặc bộ biến môi trường đầy đủ, Rex tự mở ba ô `rex.ui.input`. Để thay đổi sau này, chọn **Jira: Settings** trong Command Palette.
+
+Nhập URL, email và API token. Token hiện rõ khi nhập. Nếu giữ nguyên URL và email, có thể để trống token để dùng lại token đã lưu. Chọn **Kiểm tra và lưu** để xác thực qua Jira trước khi lưu. Esc hủy. Nếu sidebar đang chạy, nhấn **q** rồi mở lại bằng **⌘⇧J**.
+
+Tích hợp trên máy chủ Linux dùng `/usr/bin/systemd-creds` với khóa host và cần quyền truy cập khóa này. Tệp `~/.config/rex/rex-jira.cred` có quyền 0600. Quản trị viên máy chủ có thể giải mã. Sidebar ưu tiên tệp này. CLI ưu tiên biến môi trường nếu bất kỳ biến Jira nào được đặt.
+
+Để cài trên máy chủ, đặt dự án ở `~/projects/rex`, chạy `go build -o dist/rex-jira .`, chép `integration/jira.lua` vào `~/.config/rex/`, thêm `require("jira")` vào `~/.config/rex/init.lua` rồi chạy `rex config check && rex config reload`.
+
+Chọn issue ở danh sách hoặc chi tiết, nhấn **W**. Dùng **← / →** chọn repo, **Tab** đổi giữa Codex và Claude Code, **↑ / ↓** cuộn prompt, **Esc** hủy. **Enter** mở workspace và gửi prompt cho agent đã chọn. Prompt gồm mã, tiêu đề, URL, mô tả Markdown và tên tệp. Prompt được truyền qua đối số của tiến trình agent và có thể xuất hiện trong danh sách tiến trình của máy chủ.
+
+- Ứng dụng tìm các repo con trực tiếp của `~/projects` hoặc `REX_JIRA_PROJECTS` và repo của thư mục hiện hành. Chọn repo trên cùng máy chạy Rex server và CLI agent.
+- Cửa sổ mang tên `KEY-123 · repo`. Mở lại sẽ focus cửa sổ đã có. Đóng cửa sổ để khởi chạy lại với agent khác.
+- Branch `feature/KEY-123` dùng worktree hiện có nếu đang checkout. Nếu chưa có, ứng dụng tạo worktree dưới `~/.local/share/rex-jira/worktrees`, dùng branch cục bộ cùng tên hoặc tạo branch từ HEAD hiện tại của repo. Worktree và thay đổi được giữ sau khi đóng cửa sổ.
+- Pane trái trên chạy agent, dưới là shell. Pane phải hiển thị bản chụp mô tả và liên kết tại lúc mở. Dữ liệu truyền qua socket Unix tạm. Mở lại Jira để làm mới dữ liệu.
+
+### Cài phím tắt trên máy chạy Rex server
+
+Đặt dự án tại `~/projects/rex` hoặc điều chỉnh đường dẫn trong `integration/jira.lua`. Build bằng `go build -o dist/rex-jira .`. Chép `integration/jira.lua` vào thư mục cấu hình Rex với tên `jira.lua`, thêm `require("jira")` vào `init.lua`, chạy `rex config check` rồi `rex config reload`. Từ một pane Rex, dùng `rex do jira_toggle` để thử. Phím W cũng dùng được khi khởi động trực tiếp bằng `./dist/rex-jira`.

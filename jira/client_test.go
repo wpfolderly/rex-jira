@@ -86,3 +86,17 @@ func TestTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestVerify(t *testing.T) {
+	for _, body := range []string{`{"accountId":"abc"}`, `{}`, "invalid"} {
+		c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/rest/api/3/myself" {
+				t.Error("wrong endpoint")
+			}
+			fmt.Fprint(w, body)
+		})
+		if (c.Verify(context.Background()) == nil) != (body == `{"accountId":"abc"}`) {
+			t.Error("unexpected verification result")
+		}
+	}
+}
