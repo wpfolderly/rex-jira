@@ -260,23 +260,19 @@ func (m *Model) View() string {
 		for n, line := range lines[:min(h, len(lines))] {
 			rows[start+n] = style.Render(lipgloss.PlaceHorizontal(m.width, lipgloss.Center, line))
 		}
+	} else if m.detail {
+		copy(rows, strings.Split(m.read.viewport.View(), "\n"))
 	} else {
-		if !m.detail {
-			copy(rows, strings.Split(m.list.View(), "\n"))
-		}
-		if m.detail || m.split() {
+		copy(rows, strings.Split(m.list.View(), "\n"))
+		if m.split() {
 			lines := m.detailLines()
-			divider := ink(border)
-
+			divider := ink(border).Render("│")
 			for n := range rows {
 				line := ""
-				if idx := n + m.offset; idx < len(lines) {
-					line = lines[idx]
+				if n < len(lines) {
+					line = lines[n]
 				}
-				if m.split() && !m.detail {
-					line = fill(rows[n], m.listWidth()) + divider.Render("│") + line
-				}
-				rows[n] = line
+				rows[n] = fill(rows[n], m.listWidth()) + divider + line
 			}
 		}
 	}

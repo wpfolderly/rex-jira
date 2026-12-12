@@ -12,20 +12,11 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/seflue/adf-converter/adf"
 )
 
-// Node represents an Atlassian Document Format block, inline node or mark.
-// Attributes vary by node type (including numeric IDs and list offsets).
-type Node struct {
-	Type, Text     string
-	Attrs          map[string]any
-	Content, Marks []Node
-}
-
-func (n Node) Attr(key string) string {
-	value, _ := n.Attrs[key].(string)
-	return value
-}
+type Node = adf.Node
 
 type Attachment struct {
 	ID, Filename, MimeType string

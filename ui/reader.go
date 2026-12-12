@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
@@ -19,14 +20,15 @@ type detailSource interface {
 	Thumbnail(context.Context, jira.Attachment) (image.Image, error)
 }
 type reader struct {
-	ctx     context.Context
-	cancel  context.CancelFunc
-	data    jira.Detail
-	images  map[string]image.Image
-	doc     document
-	pending []jira.Attachment
-	current int
-	message string
+	viewport viewport.Model
+	ctx      context.Context
+	cancel   context.CancelFunc
+	data     jira.Detail
+	images   map[string]image.Image
+	doc      document
+	pending  []jira.Attachment
+	current  int
+	message  string
 }
 type loaded struct {
 	ctx  context.Context
@@ -51,13 +53,17 @@ func (m *Model) stopReader() {
 }
 func (m *Model) loadDetail() tea.Cmd {
 	m.stopReader()
+	m.read.viewport = viewport.New(m.width, m.bodyHeight())
+	defer m.syncViewport()
 	source, ok := m.source.(detailSource)
 	if !ok {
 		return nil
 	}
 	key := m.selected().Key
 	ctx, cancel := context.WithCancel(m.ctx)
-	m.read = reader{ctx: ctx, cancel: cancel, current: -1, message: "Đang tải mô tả…", images: make(map[string]image.Image)}
+	m.read.ctx, m.read.cancel = ctx, cancel
+	m.read.message = "Đang tải mô tả…"
+	m.read.images = make(map[string]image.Image)
 	return func() tea.Msg {
 		data, err := source.Detail(ctx, key)
 		return loaded{ctx, data, err}
@@ -77,7 +83,15 @@ func (m *Model) nextImage() tea.Cmd {
 		return thumbnail{ctx, f.ID, img}
 	}
 }
+func (m *Model) syncViewport() {
+	v := &m.read.viewport
+	v.Width = m.width
+	v.Height = m.bodyHeight()
+	v.SetContent(strings.Join(m.detailLines(), "\n"))
+	v.SetYOffset(v.YOffset)
+}
 func (m *Model) renderReader() {
+	defer m.syncViewport()
 	r := &m.read
 	if r.data.URL == "" {
 		return
@@ -94,6 +108,7 @@ func (m *Model) loaded(v loaded) tea.Cmd {
 	}
 	if v.err != nil {
 		m.read.message = v.err.Error()
+		m.syncViewport()
 		return nil
 	}
 	m.read.message = ""
@@ -118,7 +133,8 @@ func (m *Model) cycle(step int) {
 		r.current = 0
 	}
 	r.current = (r.current + step + size) % size
-	m.offset = len(m.detailLines()) - len(r.doc.lines) + r.doc.links[r.current].row - 1
+	m.syncViewport()
+	r.viewport.SetYOffset(r.viewport.TotalLineCount() - len(r.doc.lines) + r.doc.links[r.current].row - 1)
 }
 func (m *Model) openLink() tea.Cmd {
 	r := &m.read
@@ -130,6 +146,7 @@ func (m *Model) openLink() tea.Cmd {
 		return nil
 	}
 	r.message = ""
+	m.syncViewport()
 	ctx := r.ctx
 	return func() tea.Msg {
 		command := "xdg-open"

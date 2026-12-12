@@ -4,7 +4,7 @@ TUI chỉ đọc cho Jira Cloud. Chạy trong terminal Rex trên máy đang mở
 
 ## Bắt đầu
 
-Cần Go 1.23 trở lên khi biên dịch. Trong thư mục dự án, chạy `go build -o rex-jira .` hoặc dùng bản dựng sẵn trong `dist/`. Với macOS, chọn `rex-jira-mac-arm64` cho Apple Silicon hoặc `rex-jira-mac-amd64` cho Intel. Đổi tên binary đã chọn thành `rex-jira` trong thư mục làm việc.
+Cần Go 1.26 trở lên khi biên dịch. Trong thư mục dự án, chạy `go build -o rex-jira .` hoặc dùng bản dựng sẵn trong `dist/`. Với macOS, chọn `rex-jira-mac-arm64` cho Apple Silicon hoặc `rex-jira-mac-amd64` cho Intel. Đổi tên binary đã chọn thành `rex-jira` trong thư mục làm việc.
 
 Dùng [API token Atlassian không có scopes](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) và email tài khoản. Ứng dụng chỉ nhận URL site HTTPS dạng bên dưới. Token có scopes dùng gateway `api.atlassian.com/ex/jira/{cloudId}` và chưa được hỗ trợ. Nếu tổ chức cấm API token, hãy dừng ở bước cấu hình.
 
@@ -31,6 +31,7 @@ Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run
 | j / ↓ và k / ↑ | Di chuyển hoặc cuộn chi tiết |
 | Enter / Esc | Mở mô tả toàn màn hình / về danh sách |
 | PgUp / PgDn | Cuộn theo trang |
+| Home / End | Đến đầu hoặc cuối chi tiết |
 | Tab / Shift+Tab | Đổi tab trạng thái ở danh sách hoặc chọn liên kết trong chi tiết |
 | o hoặc Enter trong chi tiết | Mở liên kết đã chọn, mặc định mở issue trên Jira |
 | r | Làm mới, giữ dữ liệu cũ nếu lỗi |

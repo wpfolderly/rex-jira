@@ -21,15 +21,15 @@ type item struct{ jira.Issue }
 func (i item) FilterValue() string { return i.Key }
 
 type Model struct {
-	tabs                  []*statusTab
-	activeTab             int
-	read                  reader
-	source                Source
-	ctx                   context.Context
-	list                  list.Model
-	width, height, offset int
-	loading, detail       bool
-	err                   error
+	tabs            []*statusTab
+	activeTab       int
+	read            reader
+	source          Source
+	ctx             context.Context
+	list            list.Model
+	width, height   int
+	loading, detail bool
+	err             error
 }
 
 func New(ctx context.Context, source Source) *Model {
@@ -67,18 +67,20 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case opened:
 		if v.ctx == m.read.ctx && v.err != nil {
 			m.read.message = "Không mở được trình duyệt. Dùng Cmd + click."
+			m.syncViewport()
 		}
 	case tea.WindowSizeMsg:
 		m.width = max(1, v.Width)
-		m.renderReader()
 		m.height = max(1, v.Height)
 		m.list.SetSize(m.listWidth(), m.bodyHeight())
+		if m.detail {
+			m.renderReader()
+		}
 	case result:
 		m.loading = false
 		m.err = v.err
 		if v.err == nil {
 			m.replace(v.issues)
-			m.offset = 0
 			if m.detail {
 				return m, m.loadDetail()
 			}
@@ -104,13 +106,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				m.cycleTab(step)
 			}
-		case "pgdown", "pgup":
+		case "home":
 			if m.detail {
-				step := max(1, m.bodyHeight()-1)
-				if v.String() == "pgup" {
-					step = -step
-				}
-				m.offset += step
+				m.read.viewport.GotoTop()
+			}
+		case "end":
+			if m.detail {
+				m.read.viewport.GotoBottom()
 			}
 		case "o":
 			if m.detail {
@@ -127,23 +129,23 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "esc":
 			m.stopReader()
 			m.detail = false
-			m.offset = 0
-		case "j", "down":
+		default:
 			if m.detail {
-				m.offset++
-			} else if m.list.Index()+1 < len(m.list.Items()) {
-				m.list.CursorDown()
+				var cmd tea.Cmd
+				m.read.viewport, cmd = m.read.viewport.Update(v)
+				return m, cmd
 			}
-		case "k", "up":
-			if m.detail {
-				m.offset--
-			} else if m.list.Index() > 0 {
-				m.list.CursorUp()
+			switch v.String() {
+			case "j", "down":
+				if m.list.Index()+1 < len(m.list.Items()) {
+					m.list.CursorDown()
+				}
+			case "k", "up":
+				if m.list.Index() > 0 {
+					m.list.CursorUp()
+				}
 			}
 		}
-	}
-	if m.detail {
-		m.offset = max(0, min(m.offset, len(m.detailLines())-m.bodyHeight()))
 	}
 	return m, nil
 }

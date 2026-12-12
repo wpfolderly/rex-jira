@@ -5,13 +5,18 @@ import (
 	"image"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
+	"charm.land/glamour/v2"
+	gansi "charm.land/glamour/v2/ansi"
+	"charm.land/glamour/v2/styles"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+	"github.com/seflue/adf-converter/adf"
+	"github.com/seflue/adf-converter/adf/defaults"
+
 	"rex-jira/jira"
 )
 
@@ -46,10 +51,10 @@ func hyperlink(label, target string) string {
 	return ansi.SetHyperlink(target) + ink(blue).Underline(true).Render(label) + ansi.ResetHyperlink()
 }
 
-var oscLink = regexp.MustCompile("\x1b\\]8;;([^\x07]*)\x07")
+// Glamour includes an optional id in OSC 8 links. Normalize it for Rex,
+// reject non-web destinations and index the rendered rows for Tab navigation.
+var oscLink = regexp.MustCompile("\x1b\\]8;[^;\x07]*;([^\x07]*)\x07")
 
-// Close each hyperlink before the terminal draws a new row. This also makes
-// the first visible row clickable after the start of a link scrolls offscreen.
 func (d *document) add(text string) {
 	active := ""
 	for _, line := range strings.Split(ansi.Wrap(text, max(2, d.width), ""), "\n") {
@@ -57,18 +62,23 @@ func (d *document) add(text string) {
 		if active != "" {
 			prefix = ansi.SetHyperlink(active)
 		}
-		for _, match := range oscLink.FindAllStringSubmatch(line, -1) {
-			active = match[1]
-			if active != "" {
+		line = oscLink.ReplaceAllStringFunc(line, func(seq string) string {
+			active = safeURL(oscLink.FindStringSubmatch(seq)[1])
+			if active == "" {
+				return ansi.ResetHyperlink()
+			}
+			if len(d.links) == 0 || d.links[len(d.links)-1].target != active {
 				d.links = append(d.links, link{active, len(d.lines)})
 			}
-		}
+			return ansi.SetHyperlink(active)
+		})
 		if active != "" {
 			line += ansi.ResetHyperlink()
 		}
 		d.lines = append(d.lines, prefix+line)
 	}
 }
+
 func plain(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) && r != '\n' {
@@ -78,127 +88,84 @@ func plain(s string) string {
 	}, s)
 }
 
-var webURL = regexp.MustCompile(`https?://[^\s<>"\x00-\x1f]+`)
-
-func inline(n jira.Node) string {
-	switch n.Type {
-	case "hardBreak":
-		return "\n"
-	case "emoji":
-		if s := n.Attr("text"); s != "" {
-			return clean(s)
-		}
-		return clean(n.Attr("shortName"))
-	case "mention", "status":
-		return ink(lavender).Render(clean(n.Attr("text")))
-	case "inlineCard", "blockCard", "embedCard":
-		return hyperlink(clean(n.Attr("url")), n.Attr("url"))
-	case "date":
-		if ts, err := strconv.ParseInt(n.Attr("timestamp"), 10, 64); err == nil {
-			return time.UnixMilli(ts).UTC().Format("02/01/2006")
-		}
-		return clean(n.Attr("timestamp"))
-	case "text":
-		style := lipgloss.NewStyle()
-		target := ""
-		for _, mark := range n.Marks {
-			switch mark.Type {
-			case "link":
-				target = mark.Attr("href")
-			case "strong":
-				style = style.Bold(true)
-			case "em":
-				style = style.Italic(true)
-			case "strike":
-				style = style.Strikethrough(true)
-			case "underline":
-				style = style.Underline(true)
-			case "code":
-				style = style.Foreground(amber)
-			}
-		}
-		s := plain(n.Text)
-		if target != "" {
-			return hyperlink(style.Render(s), target)
-		}
-		return style.Render(webURL.ReplaceAllStringFunc(s, func(raw string) string {
-			u := strings.TrimRight(raw, ".,;!?")
-			return hyperlink(u, u) + raw[len(u):]
-		}))
+func (d *document) description(root adf.Node) {
+	if root.Type == "" {
+		return
 	}
-	var b strings.Builder
-	for _, child := range n.Content {
-		b.WriteString(inline(child))
+	style := styles.LightStyleConfig
+	if lipgloss.HasDarkBackground() {
+		style = styles.DarkStyleConfig
 	}
-	return b.String()
-}
-func (d *document) block(n jira.Node, prefix string) {
-	switch n.Type {
-	case "paragraph", "text", "blockCard", "embedCard", "heading", "codeBlock", "taskItem":
-		var b strings.Builder
-		b.WriteString(prefix)
-		if n.Type == "taskItem" {
-			if n.Attr("state") == "DONE" {
-				b.WriteString("[x] ")
-			} else {
-				b.WriteString("[ ] ")
+	if lipgloss.ColorProfile() == termenv.Ascii {
+		style = styles.NoTTYStyleConfig
+	}
+	style.Document.Margin = new(uint)
+	renderer, err := glamour.NewTermRenderer(
+		glamour.WithStyles(style),
+		glamour.WithWordWrap(max(12, d.width)),
+		glamour.WithTableWrap(true),
+		glamour.WithEmoji(),
+		glamour.WithHyperlinkMode(gansi.HyperlinkModeInline),
+		glamour.WithImageProtocol(gansi.ImageProtocolNone),
+	)
+	converter := defaults.NewDisplayConverter()
+	flush := func(nodes []adf.Node) {
+		if len(nodes) == 0 {
+			return
+		}
+		md, _, convertErr := converter.ToMarkdown(adf.Document{Version: 1, Type: "doc", Content: nodes})
+		if convertErr != nil || strings.TrimSpace(md) == "" {
+			for _, node := range nodes {
+				d.fallback(node)
+			}
+			return
+		}
+		md = plain(md)
+		if err == nil {
+			if out, renderErr := renderer.Render(md); renderErr == nil && strings.TrimSpace(out) != "" {
+				d.add(strings.Trim(out, "\n"))
+				return
 			}
 		}
-		if n.Type == "text" || strings.HasSuffix(n.Type, "Card") {
-			b.WriteString(inline(n))
-		}
-		for _, child := range n.Content {
-			if child.Type == "mediaInline" {
-				d.media(child)
-				continue
-			}
-			b.WriteString(inline(child))
-		}
-		s := b.String()
+		d.add(md)
+	}
+	if root.Type == "text" {
+		root = adf.Node{Type: "doc", Content: []adf.Node{{Type: "paragraph", Content: []adf.Node{root}}}}
+	}
+	// Keep Jira media out of Markdown so only the authenticated Jira client
+	// loads thumbnails. Render surrounding blocks together for lists and tables.
+	start := 0
+	for i, n := range root.Content {
 		switch n.Type {
-		case "heading":
-			s = ink(lavender).Bold(true).Render(s)
-		case "codeBlock":
-			s = ink(amber).Render(s)
-		}
-		d.add(s)
-	case "bulletList", "orderedList":
-		start, _ := n.Attrs["order"].(float64)
-		for j, child := range n.Content {
-			marker := "• "
-			if n.Type == "orderedList" {
-				marker = fmt.Sprintf("%d. ", max(1, int(start))+j)
+		case "mediaSingle", "mediaGroup", "media", "mediaInline":
+			flush(root.Content[start:i])
+			if len(n.Content) == 0 {
+				d.media(n)
+			} else {
+				for _, child := range n.Content {
+					d.media(child)
+				}
 			}
-			d.block(child, prefix+marker)
+			start = i + 1
 		}
-	case "blockquote", "panel":
-		for _, child := range n.Content {
-			d.block(child, prefix+"│ ")
-		}
-	case "rule":
-		d.add(ink(border).Render(strings.Repeat("─", d.width)))
-	case "media", "mediaInline":
-		d.media(n)
-	case "tableRow":
-		var cells []string
-		for _, cell := range n.Content {
-			cells = append(cells, inline(cell))
-		}
-		d.add(strings.Join(cells, " │ "))
-	default:
-		for j, child := range n.Content {
-			d.block(child, prefix)
-			if j == 0 && prefix != "" {
-				prefix = "  "
-			}
-		}
+	}
+	flush(root.Content[start:])
+}
+
+func (d *document) fallback(n adf.Node) {
+	if n.Text != "" {
+		d.add(plain(n.Text))
+	}
+	for _, child := range n.Content {
+		d.fallback(child)
 	}
 }
 
 func (d *document) media(n jira.Node) {
-	alt := n.Attr("alt")
+	alt, _ := n.Attrs["alt"].(string)
+	target, _ := n.Attrs["url"].(string)
 	for _, f := range d.files {
-		if f.ID == n.Attr("id") || strings.EqualFold(alt, f.Filename) && alt != "" && !d.used[f.ID] {
+		if f.ID == n.Attrs["id"] || strings.EqualFold(alt, f.Filename) && alt != "" && !d.used[f.ID] {
 			d.file(f)
 			return
 		}
@@ -206,7 +173,7 @@ func (d *document) media(n jira.Node) {
 	if alt == "" {
 		alt = "Ảnh / tệp trong Jira"
 	}
-	if target := n.Attr("url"); safeURL(target) != "" {
+	if safeURL(target) != "" {
 		d.add(hyperlink(clean(alt), target))
 		return
 	}
@@ -237,7 +204,7 @@ func (d *document) file(f jira.Attachment) {
 func renderDocument(detail jira.Detail, images map[string]image.Image, width int) document {
 	d := document{width: width, files: detail.Files, images: images, used: make(map[string]bool)}
 	d.add(ink(lavender).Bold(true).Render("MÔ TẢ"))
-	d.block(detail.Description, "")
+	d.description(detail.Description)
 	if len(d.lines) == 1 {
 		d.add(ink(muted).Render("Chưa có mô tả."))
 	}

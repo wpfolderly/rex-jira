@@ -100,7 +100,6 @@ func (m *Model) showTab(index int) {
 		}
 	}
 	m.list.Select(selected)
-	m.offset = 0
 }
 
 func (m *Model) cycleTab(step int) {
