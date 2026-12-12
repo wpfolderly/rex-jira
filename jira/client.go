@@ -73,12 +73,29 @@ func networkError(err error) error {
 
 func (c *Client) Fetch(ctx context.Context) ([]Issue, error) {
 	params := url.Values{"jql": {jql}, "fields": {fields}, "maxResults": {"50"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.site+"/rest/api/3/search/jql?"+params.Encode(), nil)
+	body, err := c.get(ctx, "/rest/api/3/search/jql?"+params.Encode(), "application/json", 4<<20)
+	if err != nil {
+		return nil, err
+	}
+	var p page
+	if json.Unmarshal(body, &p) != nil || p.Issues == nil {
+		return nil, errors.New("Dữ liệu Jira không hợp lệ. Kiểm tra JIRA_URL.")
+	}
+	issues := make([]Issue, 0, len(p.Issues))
+	for _, item := range p.Issues {
+		f := item.Fields
+		issues = append(issues, Issue{item.Key, f.Summary, f.Status.Name, f.Priority.Name, f.Assignee.DisplayName, f.Updated})
+	}
+	return issues, nil
+}
+
+func (c *Client) get(ctx context.Context, path, accept string, limit int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.site+path, nil)
 	if err != nil {
 		return nil, errors.New("Không tạo được yêu cầu Jira")
 	}
 	req.SetBasicAuth(c.email, c.token)
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, networkError(err)
@@ -95,18 +112,12 @@ func (c *Client) Fetch(ctx context.Context) ([]Issue, error) {
 	default:
 		return nil, fmt.Errorf("Jira trả về HTTP %d. Kiểm tra JIRA_URL hoặc thử lại sau.", res.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
 		return nil, networkError(err)
 	}
-	var p page
-	if json.Unmarshal(body, &p) != nil || p.Issues == nil {
-		return nil, errors.New("Dữ liệu Jira không hợp lệ. Kiểm tra JIRA_URL.")
+	if int64(len(body)) > limit {
+		return nil, errors.New("Phản hồi Jira vượt giới hạn kích thước.")
 	}
-	issues := make([]Issue, 0, len(p.Issues))
-	for _, item := range p.Issues {
-		f := item.Fields
-		issues = append(issues, Issue{item.Key, f.Summary, f.Status.Name, f.Priority.Name, f.Assignee.DisplayName, f.Updated})
-	}
-	return issues, nil
+	return body, nil
 }

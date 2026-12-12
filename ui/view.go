@@ -131,7 +131,7 @@ func (m *Model) bodyHeight() int {
 }
 func (m *Model) detailLines() []string {
 	width := m.width
-	if m.split() {
+	if m.split() && !m.detail {
 		width -= m.listWidth() + 1
 	}
 	pad := ""
@@ -155,7 +155,7 @@ func (m *Model) detailLines() []string {
 	}
 	add(clean(i.Key), ink(blue).Bold(true))
 	add(clean(i.Summary), bold)
-	if m.bodyHeight() >= 9 {
+	if m.bodyHeight() >= 9 && !m.detail {
 		lines = append(lines, "", pad+ink(border).Render(strings.Repeat("─", width)), "")
 	}
 	field := func(label, value string, style lipgloss.Style) {
@@ -172,6 +172,19 @@ func (m *Model) detailLines() []string {
 	field("Ưu tiên", p, ink(color))
 	field("Phụ trách", clean(i.Assignee), lipgloss.NewStyle())
 	field("Cập nhật", updated, lipgloss.NewStyle())
+	if m.detail {
+		lines = append(lines, "")
+		if m.read.message != "" {
+			add(m.read.message, ink(amber))
+		}
+		for row, line := range m.read.doc.lines {
+			if n := m.read.current; n >= 0 && n < len(m.read.doc.links) && m.read.doc.links[n].row == row && pad != "" {
+				lines = append(lines, ink(mint).Render("› ")+line)
+				continue
+			}
+			lines = append(lines, pad+line)
+		}
+	}
 	return lines
 }
 
@@ -206,7 +219,16 @@ func (m *Model) footer(count int) string {
 	move, open := " chọn", " chi tiết"
 	key := "Enter"
 	if m.detail {
-		move, open, key = " cuộn", " danh sách", "Esc"
+		if m.read.message != "" && m.read.data.URL != "" {
+			return ink(amber).Render(m.read.message)
+		}
+		if m.read.current >= 0 && m.read.current < len(m.read.doc.links) {
+			return hint("o mở  ", m.read.doc.links[m.read.current].target)
+		}
+		if m.width < 55 {
+			return hint("↑↓", "  ") + hint("Tab", " link  ") + hint("o", " mở  ") + hint("Esc", " về")
+		}
+		return hint("↑↓", " cuộn  ") + hint("Tab", " chọn link  ") + hint("o", " mở  ") + hint("Esc", " về  ") + actions
 	}
 	if m.width < 49 {
 		return hint("↑↓", "  ") + hint(key, "  ") + hint("r", "  ") + hint("q", "")
@@ -238,21 +260,19 @@ func (m *Model) View() string {
 			rows[start+n] = style.Render(lipgloss.PlaceHorizontal(m.width, lipgloss.Center, line))
 		}
 	} else {
-		if !m.detail || m.split() {
+		if !m.detail {
 			copy(rows, strings.Split(m.list.View(), "\n"))
 		}
 		if m.detail || m.split() {
 			lines := m.detailLines()
 			divider := ink(border)
-			if m.detail {
-				divider = ink(lavender)
-			}
+
 			for n := range rows {
 				line := ""
 				if idx := n + m.offset; idx < len(lines) {
 					line = lines[idx]
 				}
-				if m.split() {
+				if m.split() && !m.detail {
 					line = fill(rows[n], m.listWidth()) + divider.Render("│") + line
 				}
 				rows[n] = line

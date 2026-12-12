@@ -21,6 +21,7 @@ type item struct{ jira.Issue }
 func (i item) FilterValue() string { return i.Key }
 
 type Model struct {
+	read                  reader
 	source                Source
 	ctx                   context.Context
 	list                  list.Model
@@ -70,8 +71,23 @@ func (m *Model) replace(issues []jira.Issue) {
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case loaded:
+		return m, m.loaded(v)
+	case thumbnail:
+		if v.ctx == m.read.ctx {
+			if v.img != nil {
+				m.read.images[v.id] = v.img
+				m.renderReader()
+			}
+			return m, m.nextImage()
+		}
+	case opened:
+		if v.ctx == m.read.ctx && v.err != nil {
+			m.read.message = "Không mở được trình duyệt. Dùng Cmd + click."
+		}
 	case tea.WindowSizeMsg:
 		m.width = max(1, v.Width)
+		m.renderReader()
 		m.height = max(1, v.Height)
 		m.list.SetSize(m.listWidth(), m.bodyHeight())
 	case result:
@@ -79,6 +95,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = v.err
 		if v.err == nil {
 			m.replace(v.issues)
+			m.offset = 0
+			if m.detail {
+				return m, m.loadDetail()
+			}
+			m.stopReader()
 		}
 	case tea.KeyMsg:
 		switch v.String() {
@@ -90,11 +111,36 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.err = nil
 				return m, m.Init()
 			}
+		case "tab", "shift+tab":
+			if m.detail {
+				step := 1
+				if v.String() == "shift+tab" {
+					step = -1
+				}
+				m.cycle(step)
+			}
+		case "pgdown", "pgup":
+			if m.detail {
+				step := max(1, m.bodyHeight()-1)
+				if v.String() == "pgup" {
+					step = -step
+				}
+				m.offset += step
+			}
+		case "o":
+			if m.detail {
+				return m, m.openLink()
+			}
 		case "enter":
+			if m.detail {
+				return m, m.openLink()
+			}
 			if len(m.list.Items()) > 0 {
 				m.detail = true
+				return m, m.loadDetail()
 			}
 		case "esc":
+			m.stopReader()
 			m.detail = false
 			m.offset = 0
 		case "j", "down":
