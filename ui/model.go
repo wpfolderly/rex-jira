@@ -3,7 +3,7 @@ package ui
 import (
 	"context"
 
-	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"rex-jira/jira"
@@ -17,10 +17,6 @@ type result struct {
 	issues []jira.Issue
 	err    error
 }
-type item struct{ jira.Issue }
-
-func (i item) FilterValue() string { return i.Key }
-
 type Model struct {
 	issues          []jira.Issue
 	query, notice   string
@@ -32,21 +28,14 @@ type Model struct {
 	read            reader
 	source          Source
 	ctx             context.Context
-	list            list.Model
+	table           table.Model
 	width, height   int
 	loading, detail bool
 	err             error
 }
 
 func New(ctx context.Context, source Source) *Model {
-	l := list.New(nil, delegate{}, 80, 18)
-	l.SetShowTitle(false)
-	l.SetShowFilter(false)
-	l.SetFilteringEnabled(false)
-	l.SetShowHelp(false)
-	l.SetShowStatusBar(false)
-	l.SetShowPagination(false)
-	return &Model{ctx: ctx, source: source, list: l, width: 80, height: 22, loading: true}
+	return &Model{ctx: ctx, source: source, width: 80, height: 22, loading: true}
 }
 func (m *Model) Init() tea.Cmd {
 	if m.source == nil {
@@ -58,8 +47,11 @@ func (m *Model) Init() tea.Cmd {
 	}
 }
 func (m *Model) selected() jira.Issue {
-	i, _ := m.list.SelectedItem().(item)
-	return i.Issue
+	n := m.table.Cursor()
+	if len(m.tabs) == 0 || n < 0 || n >= len(m.tabs[m.activeTab].items) {
+		return jira.Issue{}
+	}
+	return m.tabs[m.activeTab].items[n]
 }
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
@@ -111,7 +103,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.work != nil {
 			m.resizeWork()
 		}
-		m.list.SetSize(m.listWidth(), m.bodyHeight())
+		if len(m.tabs) > 0 {
+			m.buildTable(m.table.Cursor())
+		}
 		if m.search != nil {
 			m.search.input.Width = max(1, m.width-4)
 		}
@@ -180,10 +174,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "home":
 			if m.detail {
 				m.read.viewport.GotoTop()
+			} else if len(m.table.Rows()) > 0 {
+				m.table.GotoTop()
 			}
 		case "end":
 			if m.detail {
 				m.read.viewport.GotoBottom()
+			} else if len(m.table.Rows()) > 0 {
+				m.table.GotoBottom()
 			}
 		case "o":
 			if m.detail {
@@ -193,7 +191,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.detail {
 				return m, m.openLink()
 			}
-			if len(m.list.Items()) > 0 {
+			if len(m.table.Rows()) > 0 {
 				m.detail = true
 				return m, m.loadDetail()
 			}
@@ -211,15 +209,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.read.viewport, cmd = m.read.viewport.Update(v)
 				return m, cmd
 			}
-			switch v.String() {
-			case "j", "down":
-				if m.list.Index()+1 < len(m.list.Items()) {
-					m.list.CursorDown()
-				}
-			case "k", "up":
-				if m.list.Index() > 0 {
-					m.list.CursorUp()
-				}
+			if len(m.table.Rows()) > 0 {
+				var cmd tea.Cmd
+				m.table, cmd = m.table.Update(v)
+				return m, cmd
 			}
 		}
 	default:

@@ -2,13 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"io"
 	"strings"
 	"time"
 	"unicode"
 
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -81,43 +78,8 @@ func priority(s string) (string, lipgloss.TerminalColor) {
 	}
 }
 
-type delegate struct{}
-
-func (delegate) Height() int                         { return 2 }
-func (delegate) Spacing() int                        { return 0 }
-func (delegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
-func (delegate) Render(w io.Writer, l list.Model, n int, v list.Item) {
-	i := v.(item)
-	width := l.Width()
-	base := lipgloss.NewStyle()
-	prefix := "  "
-	if n == l.Index() {
-		base = base.Background(focus).Foreground(textColor)
-		prefix = "› "
-	}
-	keyWidth := min(11, max(4, width/4))
-	key := fill(clean(i.Key), keyWidth)
-	title := fill(clean(i.Summary), width-keyWidth-3)
-	first := base.Foreground(blue).Bold(true).Render(prefix+key+" ") + base.Bold(n == l.Index()).Render(title)
-	indent := 2
-	if width >= 44 {
-		indent = keyWidth + 3
-	}
-	status := clean(i.Status)
-	p, color := priority(clean(i.Priority))
-	available := max(1, width-indent)
-	statusWidth := max(1, available-2-min(available/2, lipgloss.Width(p)))
-	left := clip("● "+status, statusWidth)
-	if width >= 44 {
-		left = fill(left, min(statusWidth, 17))
-	}
-	right := fill(p, available-lipgloss.Width(left)-2)
-	second := base.Foreground(statusColor(status)).Render(strings.Repeat(" ", indent)+left+"  ") + base.Foreground(color).Render(right)
-	fmt.Fprint(w, clip(first, width), "\n", clip(second, width))
-}
-
 func (m *Model) split() bool { return m.width >= 100 && m.height >= 16 }
-func (m *Model) listWidth() int {
+func (m *Model) tableWidth() int {
 	if m.split() {
 		return m.width - m.width*2/5
 	}
@@ -132,7 +94,7 @@ func (m *Model) bodyHeight() int {
 func (m *Model) detailLines() []string {
 	width := m.width
 	if m.split() && !m.detail {
-		width -= m.listWidth() + 1
+		width -= m.tableWidth() + 1
 	}
 	pad := ""
 	if width >= 20 {
@@ -192,7 +154,7 @@ func (m *Model) header(count int) string {
 	badge := bold.Background(lavender).Foreground(lipgloss.AdaptiveColor{Light: "#ffffff", Dark: "#161627"}).Render(" JIRA ")
 	position := ""
 	if count > 0 && m.width >= 36 && (m.detail || m.width >= 64) {
-		position = fmt.Sprintf(" %d / %d ", m.list.Index()+1, count)
+		position = fmt.Sprintf(" %d / %d ", m.table.Cursor()+1, count)
 	}
 	if m.width < 26 || (!m.detail && m.width < 64 && len(m.tabs) > 1) {
 		badge = ""
@@ -230,6 +192,9 @@ func (m *Model) footer(count int) string {
 	if m.detail && m.read.message != "" && m.read.data.URL != "" {
 		return ink(amber).Render(m.read.message)
 	}
+	if m.width < 40 && !m.detail {
+		return hint("/", " tìm ") + hint("c", " bình luận ") + hint("s", " trạng thái")
+	}
 	if m.width < 48 {
 		if m.detail {
 			return hint("c", " bình luận  ") + hint("s", " trạng thái  ") + hint("Esc", " về")
@@ -263,7 +228,7 @@ func (m *Model) View() string {
 	if m.work != nil {
 		return m.workView()
 	}
-	count := len(m.list.Items())
+	count := len(m.table.Rows())
 	h := m.bodyHeight()
 	rows := make([]string, h)
 	if count == 0 {
@@ -287,7 +252,11 @@ func (m *Model) View() string {
 	} else if m.detail {
 		copy(rows, strings.Split(m.read.viewport.View(), "\n"))
 	} else {
-		copy(rows, strings.Split(m.list.View(), "\n"))
+		lines := strings.Split(m.table.View(), "\n")
+		if h == 1 {
+			lines = lines[1:]
+		}
+		copy(rows, lines)
 		if m.split() {
 			lines := m.detailLines()
 			divider := ink(border).Render("│")
@@ -296,7 +265,7 @@ func (m *Model) View() string {
 				if n < len(lines) {
 					line = lines[n]
 				}
-				rows[n] = fill(rows[n], m.listWidth()) + divider + line
+				rows[n] = fill(rows[n], m.tableWidth()) + divider + line
 			}
 		}
 	}
@@ -307,8 +276,14 @@ func (m *Model) View() string {
 			if m.detail {
 				lower = ink(muted).Render(" ↑↓ Cuộn   Tab Link   o Mở   w Workspace")
 			} else {
-				lower = ink(muted).Render(" Tab Cột   ↑↓ Chọn   Enter Mở   w Workspace")
+				lower = ink(muted).Render(" Tab Đổi tab   ↑↓ Chọn   Enter Mở   w Workspace")
 			}
+		}
+		if !m.detail && count > 0 && m.tableWidth() < 54 {
+			i := m.selected()
+			status := clean(i.Status)
+			p, color := priority(clean(i.Priority))
+			lower = ink(statusColor(status)).Render(" ● "+status) + "   " + ink(color).Render(p)
 		}
 		if len(m.tabs) > 0 && !m.detail && (m.search != nil || m.query != "") {
 			lower = ink(muted).Render(fmt.Sprintf(" %d/%d đã tải · Enter lọc · Esc hủy", len(m.tabs[0].items), len(m.issues)))

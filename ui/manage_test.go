@@ -56,7 +56,7 @@ func TestSearchAcrossTabs(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m.Update(key("/"))
 	m.Update(key("TWO"))
-	if m.selected().Key != "B-2" || len(m.list.Items()) != 1 {
+	if m.selected().Key != "B-2" || len(m.table.Rows()) != 1 {
 		t.Fatal(m.View())
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -71,7 +71,7 @@ func TestSearchAcrossTabs(t *testing.T) {
 		t.Fatal(m.View())
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if len(m.list.Items()) != 2 {
+	if len(m.table.Rows()) != 2 {
 		t.Fatal(m.View())
 	}
 }

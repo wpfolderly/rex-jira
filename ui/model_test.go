@@ -36,9 +36,9 @@ func TestFlow(t *testing.T) {
 		t.Fatal("control sequence")
 	}
 	for _, k := range []tea.KeyMsg{key("j"), {Type: tea.KeyUp}, {Type: tea.KeyDown}, key("k"), key("j")} {
-		prev := m.list.Index()
+		prev := m.table.Cursor()
 		m.Update(k)
-		if prev == m.list.Index() {
+		if prev == m.table.Cursor() {
 			t.Fatal(k)
 		}
 	}
@@ -90,7 +90,7 @@ func TestStatusTabs(t *testing.T) {
 	tasks := []jira.Issue{{Key: "R-1", Status: "In Review"}, {Key: "T-1", Status: "To Do"}, {Key: "T-2", Status: "To Do"}}
 	m.Update(result{issues: tasks})
 	m.Update(tab)
-	if m.selected().Key != "T-1" || len(m.list.Items()) != 2 || strings.Contains(m.View(), "R-1") {
+	if m.selected().Key != "T-1" || len(m.table.Rows()) != 2 || strings.Contains(m.View(), "R-1") {
 		t.Fatal(m.View())
 	}
 	m.Update(key("j"))
@@ -118,7 +118,7 @@ func TestStatusTabs(t *testing.T) {
 	}
 	m.Update(result{})
 	m.Update(back)
-	if len(m.list.Items()) != 0 {
+	if len(m.table.Rows()) != 0 {
 		t.Fatal(m.View())
 	}
 }

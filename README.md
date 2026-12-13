@@ -28,6 +28,8 @@ Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run
 
 ## Sử dụng
 
+Bảng Jira dùng `bubbles/table`, mỗi task một dòng. Từ 54 cột terminal, bảng hiển thị mã, tiêu đề, trạng thái và ưu tiên. Khi thu hẹp pane, bảng ẩn ưu tiên, sau đó ẩn trạng thái dưới 38 cột. Dòng dưới bảng hiển thị thông tin của task đang chọn khi đủ chiều cao và không có bộ lọc.
+
 | Phím | Tác dụng |
 | --- | --- |
 | / | Lọc theo mã hoặc tiêu đề trong tất cả tab. Enter giữ bộ lọc, Esc hủy hoặc xóa bộ lọc đã áp dụng |
@@ -37,7 +39,7 @@ Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run
 | j / ↓ và k / ↑ | Di chuyển hoặc cuộn chi tiết |
 | Enter / Esc | Mở mô tả toàn màn hình / về danh sách |
 | PgUp / PgDn | Cuộn theo trang |
-| Home / End | Đến đầu hoặc cuối chi tiết |
+| Home / End | Đến đầu hoặc cuối bảng hay nội dung chi tiết |
 | Tab / Shift+Tab | Đổi tab trạng thái ở danh sách hoặc chọn liên kết trong chi tiết |
 | o hoặc Enter trong chi tiết | Mở liên kết đã chọn, mặc định mở issue trên Jira |
 | r | Làm mới, giữ dữ liệu cũ nếu lỗi |

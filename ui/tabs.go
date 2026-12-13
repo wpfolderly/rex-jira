@@ -5,14 +5,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/lipgloss"
 	"rex-jira/jira"
 )
 
 type statusTab struct {
 	name        string
-	items       []list.Item
+	items       []jira.Issue
 	selectedKey string
 }
 
@@ -36,12 +35,13 @@ func statusOrder(name string) int {
 }
 
 func (m *Model) rebuildTabs(issues []jira.Issue) {
+	key := m.selected().Key
 	previous := ""
 	remembered := make(map[string]string)
 	if len(m.tabs) > 0 {
 		active := m.tabs[m.activeTab]
 		previous = active.name
-		active.selectedKey = m.selected().Key
+		active.selectedKey = key
 		for _, tab := range m.tabs {
 			remembered[tab.name] = tab.selectedKey
 		}
@@ -58,10 +58,9 @@ func (m *Model) rebuildTabs(issues []jira.Issue) {
 			groups[name] = tab
 			statuses = append(statuses, tab)
 		}
-		row := item{issue}
-		all.items = append(all.items, row)
-		tab.items = append(tab.items, row)
-		if m.detail && previous != "" && issue.Key == m.selected().Key {
+		all.items = append(all.items, issue)
+		tab.items = append(tab.items, issue)
+		if m.detail && previous != "" && issue.Key == key {
 			previous = name
 			tab.selectedKey = issue.Key
 		}
@@ -81,7 +80,6 @@ func (m *Model) rebuildTabs(issues []jira.Issue) {
 			break
 		}
 	}
-	key := m.selected().Key
 	m.showTab(index)
 	if key != m.selected().Key {
 		m.detail = false
@@ -91,15 +89,15 @@ func (m *Model) rebuildTabs(issues []jira.Issue) {
 func (m *Model) showTab(index int) {
 	m.activeTab = index
 	tab := m.tabs[index]
-	m.list.SetItems(tab.items)
+
 	selected := 0
 	for n, row := range tab.items {
-		if row.(item).Key == tab.selectedKey {
+		if row.Key == tab.selectedKey {
 			selected = n
 			break
 		}
 	}
-	m.list.Select(selected)
+	m.buildTable(selected)
 }
 
 func (m *Model) cycleTab(step int) {
