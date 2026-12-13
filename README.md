@@ -26,6 +26,16 @@ Nếu muốn dùng biến môi trường trong zsh trên Mac hoặc Bash, thay t
 
 Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run .`. Bản Go cài riêng tại máy phát triển này có thể dùng qua `export PATH="$PWD/.tools/go/bin:$PATH"`. Không có bước đọc .env. Không đưa token vào đối số, tệp dự án hay lịch sử shell.
 
+## Dùng cột của board Jira
+
+1. Mở **Jira: Settings** hoặc chạy `./dist/rex-jira --settings`. Dán link board cùng site hoặc số sau `/boards/` vào ô **Board Jira**. Giữ nguyên URL, email và để trống token nếu đã lưu.
+2. Nhấn **Enter** để kiểm tra quyền đọc cấu hình và lưu ID. Đóng sidebar bằng **q**, mở lại bằng **⌘⇧J**. Nhấn **r** để cập nhật khi cấu hình cột thay đổi.
+3. Để quay về danh sách cá nhân trên mọi dự án, xóa ID trong Settings và lưu. Nếu chạy bằng bộ biến môi trường, có thể đặt thêm `JIRA_BOARD_ID`.
+
+Ứng dụng lấy tên, thứ tự và ID trạng thái theo [cấu hình board Jira](https://developer.atlassian.com/cloud/jira/software/rest/api-group-board/). Mỗi cột có trạng thái được gán tương ứng một tab, kể cả khi số task bằng 0. Các trạng thái cùng cột được gộp lại. Bảng vẫn ghi trạng thái thực của từng task. Không thêm tab Tất cả. Khi không đọc được cấu hình, ứng dụng báo lỗi và giữ dữ liệu lần tải thành công gần nhất.
+
+Danh sách lấy tối đa 50 task chưa giải quyết được giao cho bạn trên board. Không đồng bộ lựa chọn sprint, bộ lọc nhanh hoặc tùy chọn hiển thị riêng trong trình duyệt. Form chỉ lưu ID cùng thông tin đăng nhập đã mã hóa. Hộp thoại Rex Input cũ giữ ID nếu không đổi site và email.
+
 ## Sử dụng
 
 Bảng Jira dùng `bubbles/table`, mỗi task một dòng. Từ 54 cột terminal, bảng hiển thị mã, tiêu đề, trạng thái và ưu tiên. Khi thu hẹp pane, bảng ẩn ưu tiên, sau đó ẩn trạng thái dưới 38 cột. Dòng dưới bảng hiển thị thông tin của task đang chọn khi đủ chiều cao và không có bộ lọc.
@@ -53,7 +63,7 @@ Khi mở chi tiết, ứng dụng tải mô tả và tệp đính kèm từ Jira
 
 Terminal màu hiển thị bản xem trước tối đa 12 ảnh bằng ký tự màu. Ảnh có tên khớp trong mô tả xuất hiện tại vị trí tham chiếu. Các tệp còn lại nằm ở cuối mô tả. Khi Jira không cung cấp ảnh thu nhỏ, dùng liên kết tệp để xem bản gốc. Emoji tùy chỉnh có thể hiện bằng tên ngắn.
 
-[Enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) dùng GET /rest/api/3/search/jql với Basic Auth, timeout 15 giây, không theo chuyển hướng. Chỉ lấy trang đầu tối đa 50 issue. Tab Tất cả hiển thị toàn bộ trang. Các tab khác nhóm theo trạng thái hiện có trên trang, kèm số lượng issue. Vị trí bên phải tính trong tab đang chọn. Thời gian theo múi giờ máy chạy ứng dụng.
+Khi để trống board, [Enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) dùng GET /rest/api/3/search/jql với Basic Auth, timeout 15 giây, không theo chuyển hướng. Chỉ lấy trang đầu tối đa 50 issue. Tab Tất cả hiển thị toàn bộ trang. Các tab khác nhóm theo trạng thái hiện có trên trang, kèm số lượng issue. Vị trí bên phải tính trong tab đang chọn. Thời gian theo múi giờ máy chạy ứng dụng.
 
 ## Kiểm tra
 
@@ -69,7 +79,7 @@ Thử cả hai nhóm phím di chuyển, mở và đóng chi tiết, nhấn r li�
 
 ## Workspace theo task trong Rex
 
-Trong Rex, nhấn **⌘⇧J** để mở thanh Jira bên phải hoặc chuyển focus giữa Jira và pane làm việc. Cũng có thể chọn **Jira: Toggle sidebar** trong Command Palette. Nếu chưa cấu hình, sidebar mở form URL, email và API token. Mở **Jira: Settings** trong Command Palette để chỉnh sửa. **Jira: Settings (Rex Input)** vẫn cung cấp ba hộp thoại gốc của Rex.
+Trong Rex, nhấn **⌘⇧J** để mở thanh Jira bên phải hoặc chuyển focus giữa Jira và pane làm việc. Cũng có thể chọn **Jira: Toggle sidebar** trong Command Palette. Nếu chưa cấu hình, sidebar mở form URL, email, API token và board tùy chọn. Mở **Jira: Settings** trong Command Palette để chỉnh sửa. **Jira: Settings (Rex Input)** vẫn cung cấp ba hộp thoại gốc của Rex.
 
 Dùng **Tab / Shift+Tab** để đổi ô và **⌘V** hoặc **Paste into Pane** để dán từng giá trị. Token hiển thị rõ kèm số ký tự. Khi Rex gửi sự kiện dán, token mới thay toàn bộ nội dung ô. Nếu đã lưu, form điền sẵn URL và email rồi chọn ô token. Để trống để giữ token khi URL và email không đổi. **Enter** xác thực và lưu, **Esc** hủy trước khi lưu. Khi xác thực lỗi, form giữ dữ liệu để sửa. Nếu sidebar đang chạy, nhấn **q** rồi mở lại bằng **⌘⇧J**.
 

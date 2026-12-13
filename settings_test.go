@@ -8,7 +8,7 @@ import (
 )
 
 func TestParseSettings(t *testing.T) {
-	old := settings{"https://example.atlassian.net", "a@example.com", "dummy"}
+	old := settings{"https://example.atlassian.net", "a@example.com", "dummy", ""}
 	for _, input := range []string{"https://other.atlassian.net\na@example.com\n", old.URL + "\nb@example.com\n", old.URL + "\na@example.com\nx\ny", "x\ny\n" + strings.Repeat("a", 16384)} {
 		if _, err := parseSettings(strings.NewReader(input), old); err == nil {
 			t.Fatal("accepted invalid settings")
@@ -33,7 +33,7 @@ func TestHostCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := settings{"https://example.atlassian.net", "a@example.com", "dummy-only-test-token"}
+	want := settings{"https://example.atlassian.net", "a@example.com", "dummy-only-test-token", ""}
 	if err := storeSettings(path, want); err != nil {
 		t.Fatal(err)
 	}

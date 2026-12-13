@@ -47,7 +47,7 @@ func TestFetch(t *testing.T) {
 		fmt.Fprint(w, `{"issues":[{"key":"A-2","fields":{"summary":"Hello","status":{"name":"New"},"priority":{"name":"High"},"assignee":{"displayName":"Mai"},"updated":"now"}},{"key":"A-1","fields":{"priority":null,"assignee":null}}]}`)
 	})
 	got, err := c.Fetch(context.Background())
-	if err != nil || len(got) != 2 || got[0] != (Issue{"A-2", "Hello", "New", "High", "Mai", "now"}) || got[1].Priority != "" {
+	if err != nil || len(got) != 2 || got[0] != (Issue{"A-2", "Hello", "New", "High", "Mai", "now", ""}) || got[1].Priority != "" {
 		t.Fatal(got, err)
 	}
 }

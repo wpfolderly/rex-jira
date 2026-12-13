@@ -13,11 +13,18 @@ import (
 type Source interface {
 	Fetch(context.Context) ([]jira.Issue, error)
 }
+type boardSource interface {
+	BoardColumns(context.Context) ([]jira.Column, error)
+}
 type result struct {
-	issues []jira.Issue
-	err    error
+	columns []jira.Column
+	issues  []jira.Issue
+	err     error
 }
 type Model struct {
+	columns         []jira.Column
+	columnByStatus  map[string]int
+	matchCount      int
 	issues          []jira.Issue
 	query, notice   string
 	search          *searchBox
@@ -42,8 +49,15 @@ func (m *Model) Init() tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg {
-		issues, err := m.source.Fetch(m.ctx)
-		return result{issues, err}
+		var r result
+		if board, ok := m.source.(boardSource); ok {
+			r.columns, r.err = board.BoardColumns(m.ctx)
+			if r.err != nil {
+				return r
+			}
+		}
+		r.issues, r.err = m.source.Fetch(m.ctx)
+		return r
 	}
 }
 func (m *Model) selected() jira.Issue {
@@ -119,6 +133,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading = false
 		m.err = v.err
 		if v.err == nil {
+			m.setColumns(v.columns)
 			m.replace(v.issues)
 			if m.detail {
 				return m, m.loadDetail()

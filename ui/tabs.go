@@ -34,6 +34,18 @@ func statusOrder(name string) int {
 	}
 }
 
+func (m *Model) setColumns(columns []jira.Column) {
+	m.columns = columns
+	m.columnByStatus = make(map[string]int)
+	for i, c := range columns {
+		for _, status := range c.Statuses {
+			if status.ID != "" {
+				m.columnByStatus[status.ID] = i
+			}
+		}
+	}
+}
+
 func (m *Model) rebuildTabs(issues []jira.Issue) {
 	key := m.selected().Key
 	previous := ""
@@ -46,6 +58,57 @@ func (m *Model) rebuildTabs(issues []jira.Issue) {
 			remembered[tab.name] = tab.selectedKey
 		}
 	}
+	m.matchCount = len(issues)
+	if len(m.columns) == 0 {
+		m.tabs = statusTabs(issues, remembered)
+	} else {
+		m.tabs = make([]*statusTab, len(m.columns))
+		for i, col := range m.columns {
+			name := clean(col.Name)
+			m.tabs[i] = &statusTab{name: name, selectedKey: remembered[name]}
+		}
+		for _, issue := range issues {
+			if index, ok := m.columnByStatus[issue.StatusID]; ok {
+				t := m.tabs[index]
+				t.items = append(t.items, issue)
+			}
+		}
+	}
+	index := 0
+	for n, tab := range m.tabs {
+		if tab.name == previous {
+			index = n
+			break
+		}
+	}
+	if m.detail && previous != "" {
+		for i, tab := range m.tabs {
+			if tab.name == "" {
+				continue
+			}
+			for _, issue := range tab.items {
+				if issue.Key == key {
+					index = i
+					tab.selectedKey = key
+				}
+			}
+		}
+	}
+	if len(m.columns) > 0 && len(m.tabs[index].items) == 0 && (previous == "" || m.query != "") {
+		for i, tab := range m.tabs {
+			if len(tab.items) > 0 {
+				index = i
+				break
+			}
+		}
+	}
+	m.showTab(index)
+	if key != m.selected().Key {
+		m.detail = false
+	}
+}
+
+func statusTabs(issues []jira.Issue, remembered map[string]string) []*statusTab {
 	// The unnamed tab contains all issues in Jira's original order.
 	all := &statusTab{selectedKey: remembered[""]}
 	groups := make(map[string]*statusTab)
@@ -60,10 +123,6 @@ func (m *Model) rebuildTabs(issues []jira.Issue) {
 		}
 		all.items = append(all.items, issue)
 		tab.items = append(tab.items, issue)
-		if m.detail && previous != "" && issue.Key == key {
-			previous = name
-			tab.selectedKey = issue.Key
-		}
 	}
 	sort.Slice(statuses, func(i, j int) bool {
 		a, b := statuses[i].name, statuses[j].name
@@ -72,18 +131,7 @@ func (m *Model) rebuildTabs(issues []jira.Issue) {
 		}
 		return a < b
 	})
-	m.tabs = append([]*statusTab{all}, statuses...)
-	index := 0
-	for n, tab := range m.tabs {
-		if tab.name == previous {
-			index = n
-			break
-		}
-	}
-	m.showTab(index)
-	if key != m.selected().Key {
-		m.detail = false
-	}
+	return append([]*statusTab{all}, statuses...)
 }
 
 func (m *Model) showTab(index int) {
@@ -115,7 +163,7 @@ func (m *Model) tabBar(width int) string {
 	labels := make([]string, len(m.tabs))
 	for n, tab := range m.tabs {
 		name := tab.name
-		if n == 0 {
+		if name == "" {
 			name = "Tất cả"
 		}
 		label := fmt.Sprintf("%s %d", name, len(tab.items))

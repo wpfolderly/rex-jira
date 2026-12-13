@@ -8,10 +8,12 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"rex-jira/jira"
 )
 
 type settingsForm struct {
-	inputs        [3]textinput.Model
+	inputs        [4]textinput.Model
 	active, width int
 	old           settings
 	path, problem string
@@ -22,7 +24,7 @@ type saveResult struct{ err error }
 
 func newSettingsForm(path string, old settings) *settingsForm {
 	m := &settingsForm{old: old, path: path}
-	for i, placeholder := range []string{"https://ten-site.atlassian.net", "ban@example.com", "Dán API token"} {
+	for i, placeholder := range []string{"https://ten-site.atlassian.net", "ban@example.com", "Dán API token", "Dán link hoặc ID board (tùy chọn)"} {
 		field := textinput.New()
 		field.Prompt = ""
 		field.Placeholder = placeholder
@@ -31,6 +33,7 @@ func newSettingsForm(path string, old settings) *settingsForm {
 	}
 	m.inputs[0].SetValue(old.URL)
 	m.inputs[1].SetValue(old.Email)
+	m.inputs[3].SetValue(old.BoardID)
 	if old.URL != "" && old.Email != "" {
 		m.active = 2
 	}
@@ -77,8 +80,8 @@ func (m *settingsForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if pasted == "" {
 				return m, nil
 			}
-			if m.active == 2 {
-				m.inputs[2].Reset()
+			if m.active == 2 || m.active == 3 {
+				m.inputs[m.active].Reset()
 			}
 			v.Runes = []rune(pasted)
 			msg = v
@@ -89,10 +92,10 @@ func (m *settingsForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case tea.KeyTab, tea.KeyShiftTab, tea.KeyUp, tea.KeyDown:
 				step := 1
 				if v.Type == tea.KeyShiftTab || v.Type == tea.KeyUp {
-					step = 2
+					step = len(m.inputs) - 1
 				}
 				m.inputs[m.active].Blur()
-				m.active = (m.active + step) % 3
+				m.active = (m.active + step) % len(m.inputs)
 				return m, m.inputs[m.active].Focus()
 			case tea.KeyCtrlV:
 				m.problem = "Dùng ⌘V hoặc Paste into Pane trong Rex."
@@ -100,6 +103,11 @@ func (m *settingsForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case tea.KeyEnter:
 				raw := m.inputs[0].Value() + "\n" + m.inputs[1].Value() + "\n" + m.inputs[2].Value()
 				s, err := parseSettings(strings.NewReader(raw), m.old)
+				if err != nil {
+					m.problem = err.Error()
+					return m, nil
+				}
+				s.BoardID, err = jira.ParseBoard(s.URL, m.inputs[3].Value())
 				if err != nil {
 					m.problem = err.Error()
 					return m, nil
@@ -123,7 +131,7 @@ func (m *settingsForm) View() string {
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 	var b strings.Builder
 	b.WriteString(accent.Render(" Jira  /  Cấu hình") + "\n")
-	for i, label := range []string{"URL Jira", "Email", "API token"} {
+	for i, label := range []string{"URL Jira", "Email", "API token", "Board Jira"} {
 		f := m.inputs[i]
 		marker := "  "
 		if i == 2 {

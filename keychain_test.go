@@ -13,7 +13,7 @@ func TestMacKeychain(t *testing.T) {
 	if s, err := loadSettings(keychainService); err != nil || s != (settings{}) {
 		t.Fatal("missing entry")
 	}
-	want := settings{"https://example.atlassian.net", "a@example.com", strings.Repeat("a", 700)}
+	want := settings{"https://example.atlassian.net", "a@example.com", strings.Repeat("a", 700), ""}
 	for _, token := range []string{want.Token, "updated"} {
 		want.Token = token
 		if err := storeSettings(keychainService, want); err != nil {

@@ -16,10 +16,10 @@ import (
 	"rex-jira/jira"
 )
 
-type settings struct{ URL, Email, Token string }
+type settings struct{ URL, Email, Token, BoardID string }
 
 func (s settings) client() (*jira.Client, error) {
-	values := map[string]string{"JIRA_URL": s.URL, "JIRA_EMAIL": s.Email, "JIRA_TOKEN": s.Token}
+	values := map[string]string{"JIRA_URL": s.URL, "JIRA_EMAIL": s.Email, "JIRA_TOKEN": s.Token, "JIRA_BOARD_ID": s.BoardID}
 	return jira.New(func(k string) string { return values[k] })
 }
 
@@ -112,7 +112,10 @@ func parseSettings(in io.Reader, old settings) (settings, error) {
 		return settings{}, errors.New("Dữ liệu cấu hình Jira không hợp lệ")
 	}
 	fields := strings.Split(string(data), "\n")
-	s := settings{strings.TrimSuffix(strings.TrimSpace(fields[0]), "/"), strings.TrimSpace(fields[1]), strings.TrimSpace(fields[2])}
+	s := settings{URL: strings.TrimSuffix(strings.TrimSpace(fields[0]), "/"), Email: strings.TrimSpace(fields[1]), Token: strings.TrimSpace(fields[2])}
+	if s.URL == old.URL && s.Email == old.Email {
+		s.BoardID = old.BoardID
+	}
 	if s.Token == "" {
 		if s.URL != old.URL || s.Email != old.Email || old.Token == "" {
 			return settings{}, errors.New("Hãy nhập token cho site và email này.")
@@ -152,6 +155,9 @@ func verifyAndStore(path string, s settings) error {
 		return err
 	}
 	if err = c.Verify(context.Background()); err != nil {
+		return err
+	}
+	if _, err = c.BoardColumns(context.Background()); err != nil {
 		return err
 	}
 	return storeSettings(path, s)

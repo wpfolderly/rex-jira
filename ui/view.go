@@ -233,8 +233,14 @@ func (m *Model) View() string {
 	rows := make([]string, h)
 	if count == 0 {
 		message := "Không có công việc chưa giải quyết."
+		if len(m.columns) > 0 {
+			message = "Cột này chưa có task của bạn."
+		}
 		if m.query != "" {
 			message = "Không tìm thấy trong các task đã tải."
+			if m.matchCount > 0 {
+				message = "Không có kết quả ở cột này. Nhấn Tab để đổi cột."
+			}
 		}
 		style := ink(mint)
 		if m.loading {
@@ -286,7 +292,7 @@ func (m *Model) View() string {
 			lower = ink(statusColor(status)).Render(" ● "+status) + "   " + ink(color).Render(p)
 		}
 		if len(m.tabs) > 0 && !m.detail && (m.search != nil || m.query != "") {
-			lower = ink(muted).Render(fmt.Sprintf(" %d/%d đã tải · Enter lọc · Esc hủy", len(m.tabs[0].items), len(m.issues)))
+			lower = ink(muted).Render(fmt.Sprintf(" %d/%d đã tải · Enter lọc · Esc hủy", m.matchCount, len(m.issues)))
 			if m.search == nil {
 				lower = ink(blue).Render(" / " + m.query + "  ·  Esc xóa")
 			}

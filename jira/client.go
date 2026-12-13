@@ -18,12 +18,12 @@ const jql = "assignee = currentUser() AND resolution = Unresolved ORDER BY updat
 const fields = "summary,status,priority,assignee,updated"
 
 type Issue struct {
-	Key, Summary, Status, Priority, Assignee, Updated string
+	Key, Summary, Status, Priority, Assignee, Updated, StatusID string
 }
 
 type Client struct {
-	site, email, token string
-	http               *http.Client
+	site, email, token, boardID string
+	http                        *http.Client
 }
 
 var sitePattern = regexp.MustCompile(`^https://[a-zA-Z0-9][a-zA-Z0-9-]*\.atlassian\.net/?$`)
@@ -44,13 +44,17 @@ func New(getenv func(string) string) (*Client, error) {
 	if !sitePattern.MatchString(site) {
 		return nil, errors.New("JIRA_URL cần có dạng https://ten-site.atlassian.net")
 	}
-	return &Client{strings.TrimSuffix(site, "/"), email, token, &http.Client{
+	boardID, err := ParseBoard(site, getenv("JIRA_BOARD_ID"))
+	if err != nil {
+		return nil, err
+	}
+	return &Client{site: strings.TrimSuffix(site, "/"), email: email, token: token, boardID: boardID, http: &http.Client{
 		Timeout:       15 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
 }
 
-type named struct{ Name string }
+type named struct{ Name, ID string }
 type page struct {
 	Issues []struct {
 		Key    string
@@ -74,7 +78,11 @@ func networkError(err error) error {
 
 func (c *Client) Fetch(ctx context.Context) ([]Issue, error) {
 	params := url.Values{"jql": {jql}, "fields": {fields}, "maxResults": {"50"}}
-	body, err := c.get(ctx, "/rest/api/3/search/jql?"+params.Encode(), "application/json", 4<<20)
+	endpoint := "/rest/api/3/search/jql"
+	if c.boardID != "" {
+		endpoint = "/rest/software/1.0/board/" + c.boardID + "/issue"
+	}
+	body, err := c.get(ctx, endpoint+"?"+params.Encode(), "application/json", 4<<20)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +93,7 @@ func (c *Client) Fetch(ctx context.Context) ([]Issue, error) {
 	issues := make([]Issue, 0, len(p.Issues))
 	for _, item := range p.Issues {
 		f := item.Fields
-		issues = append(issues, Issue{item.Key, f.Summary, f.Status.Name, f.Priority.Name, f.Assignee.DisplayName, f.Updated})
+		issues = append(issues, Issue{item.Key, f.Summary, f.Status.Name, f.Priority.Name, f.Assignee.DisplayName, f.Updated, f.Status.ID})
 	}
 	return issues, nil
 }

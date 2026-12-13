@@ -23,7 +23,9 @@ func (m *Model) startSearch() tea.Cmd {
 	s := &searchBox{input: f, previous: m.query, key: m.selected().Key}
 	if len(m.tabs) > 0 {
 		s.tab = m.tabs[m.activeTab].name
-		m.showTab(0)
+		if len(m.columns) == 0 {
+			m.showTab(0)
+		}
 	}
 	m.search = s
 	return s.input.Focus()
@@ -62,6 +64,15 @@ func (m *Model) searchUpdate(msg tea.Msg) tea.Cmd {
 }
 
 func (m *Model) replace(issues []jira.Issue) {
+	if len(m.columns) > 0 {
+		mapped := make([]jira.Issue, 0, len(issues))
+		for _, issue := range issues {
+			if _, ok := m.columnByStatus[issue.StatusID]; ok {
+				mapped = append(mapped, issue)
+			}
+		}
+		issues = mapped
+	}
 	m.issues = issues
 	if m.query == "" {
 		m.rebuildTabs(issues)
