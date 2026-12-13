@@ -57,9 +57,9 @@ Thử cả hai nhóm phím di chuyển, mở và đóng chi tiết, nhấn r li�
 
 ## Workspace theo task trong Rex
 
-Trong Rex, nhấn **⌘⇧J** để mở thanh Jira bên phải hoặc chuyển focus giữa Jira và pane làm việc. Cũng có thể chọn **Jira: Toggle sidebar** trong Command Palette. Khi chưa có cấu hình hoặc bộ biến môi trường đầy đủ, Rex tự mở ba ô `rex.ui.input`. Để thay đổi sau này, chọn **Jira: Settings** trong Command Palette.
+Trong Rex, nhấn **⌘⇧J** để mở thanh Jira bên phải hoặc chuyển focus giữa Jira và pane làm việc. Cũng có thể chọn **Jira: Toggle sidebar** trong Command Palette. Nếu chưa cấu hình, sidebar mở form URL, email và API token. Mở **Jira: Settings** trong Command Palette để chỉnh sửa. **Jira: Settings (Rex Input)** vẫn cung cấp ba hộp thoại gốc của Rex.
 
-Nhập URL, email và API token. Token hiện rõ khi nhập. Nếu giữ nguyên URL và email, có thể để trống token để dùng lại token đã lưu. Chọn **Kiểm tra và lưu** để xác thực qua Jira trước khi lưu. Esc hủy. Nếu sidebar đang chạy, nhấn **q** rồi mở lại bằng **⌘⇧J**.
+Dùng **Tab / Shift+Tab** để đổi ô và **⌘V** hoặc **Paste into Pane** để dán từng giá trị. Token hiển thị rõ kèm số ký tự. Khi Rex gửi sự kiện dán, token mới thay toàn bộ nội dung ô. Nếu đã lưu, form điền sẵn URL và email rồi chọn ô token. Để trống để giữ token khi URL và email không đổi. **Enter** xác thực và lưu, **Esc** hủy trước khi lưu. Khi xác thực lỗi, form giữ dữ liệu để sửa. Nếu sidebar đang chạy, nhấn **q** rồi mở lại bằng **⌘⇧J**.
 
 Tích hợp trên máy chủ Linux dùng `/usr/bin/systemd-creds` với khóa host và cần quyền truy cập khóa này. Tệp `~/.config/rex/rex-jira.cred` có quyền 0600. Quản trị viên máy chủ có thể giải mã. Sidebar ưu tiên tệp này. CLI ưu tiên biến môi trường nếu bất kỳ biến Jira nào được đặt.
 

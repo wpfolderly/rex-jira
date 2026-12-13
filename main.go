@@ -29,7 +29,22 @@ func run() error {
 	if len(os.Args) == 2 && (os.Args[1] == "--settings-read" || os.Args[1] == "--settings-save") {
 		return configure(os.Args[1] == "--settings-save")
 	}
-	client, err := configuredClient(len(os.Args) == 2 && os.Args[1] == "--sidebar")
+	if len(os.Args) == 2 && os.Args[1] == "--settings" {
+		saved, err := editSettings()
+		if saved {
+			fmt.Println("Đã lưu cấu hình Jira. Mở lại sidebar để áp dụng.")
+		}
+		return err
+	}
+	sidebar := len(os.Args) == 2 && os.Args[1] == "--sidebar"
+	client, err := configuredClient(sidebar)
+	if sidebar && err != nil {
+		saved, editErr := editSettings()
+		if editErr != nil || !saved {
+			return editErr
+		}
+		client, err = configuredClient(true)
+	}
 	if err != nil {
 		return err
 	}

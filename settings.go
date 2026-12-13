@@ -129,6 +129,10 @@ func configure(save bool) error {
 	if err != nil {
 		return err
 	}
+	return verifyAndStore(path, s)
+}
+
+func verifyAndStore(path string, s settings) error {
 	c, err := s.client()
 	if err != nil {
 		return err

@@ -47,6 +47,21 @@ end
 rex.action{
   name = "jira_settings",
   title = "Jira: Settings",
+  run = function(ctx)
+    return assert(rex.session.new_split{
+      anchor_id = ctx.block_id, direction = "horizontal", side = "after",
+      ratio = 0.5, focus = true,
+      layout = {block = {
+        flavor = "com.superlogical.terminal.shell", label = "jira-settings",
+        options = {command = {binary, "--settings"}, interactive = true}
+      }}
+    })
+  end
+}
+
+rex.action{
+  name = "jira_settings_input",
+  title = "Jira: Settings (Rex Input)",
   run = function()
     if configure(read_settings()) then
       message("Đã lưu. Nếu Jira đang mở, nhấn q trong sidebar rồi mở lại.")
@@ -80,8 +95,6 @@ rex.action{
           return assert(rex.session.focus_block{block_id = focused == jira and other or jira})
         end
         previous[win.window_id] = focused
-        local current = read_settings()
-        if current == nil or (current == "" and not configure(current)) then return end
         return assert(rex.session.new_split{
           anchor_id = focused, direction = "horizontal", side = "after",
           ratio = 0.65, focus = true,
