@@ -1,6 +1,7 @@
 package jira
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -90,23 +91,47 @@ func (c *Client) Fetch(ctx context.Context) ([]Issue, error) {
 }
 
 func (c *Client) get(ctx context.Context, path, accept string, limit int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.site+path, nil)
+	return c.request(ctx, path, accept, limit, nil, http.StatusOK)
+}
+
+func (c *Client) request(ctx context.Context, path, accept string, limit int64, payload []byte, want int) ([]byte, error) {
+	method := http.MethodGet
+	if payload != nil {
+		method = http.MethodPost
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.site+path, bytes.NewReader(payload))
 	if err != nil {
 		return nil, errors.New("Không tạo được yêu cầu Jira")
+	}
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.SetBasicAuth(c.email, c.token)
 	req.Header.Set("Accept", accept)
 	res, err := c.http.Do(req)
 	if err != nil {
+		if payload != nil {
+			return nil, errors.New("Chưa rõ kết quả. Kiểm tra Jira trước khi gửi lại.")
+		}
 		return nil, networkError(err)
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
-	case 200:
+	case want:
+		if payload != nil {
+			return nil, nil
+		}
+	case 400, 409, 422:
+		if payload == nil {
+			return nil, fmt.Errorf("Jira trả về HTTP %d. Kiểm tra yêu cầu.", res.StatusCode)
+		}
+		return nil, errors.New("Jira từ chối thay đổi. Kiểm tra dữ liệu hoặc tải lại.")
+	case 404:
+		return nil, errors.New("Không tìm thấy task hoặc bạn thiếu quyền truy cập.")
 	case 401:
 		return nil, errors.New("Sai email hoặc API token đã hết hạn. Kiểm tra JIRA_EMAIL và JIRA_TOKEN.")
 	case 403:
-		return nil, errors.New("Không có quyền đọc Jira. Kiểm tra tài khoản và quyền truy cập.")
+		return nil, errors.New("Không có quyền thực hiện thao tác này. Kiểm tra tài khoản và quyền truy cập.")
 	case 429:
 		return nil, errors.New("Jira giới hạn số yêu cầu. Vui lòng thử lại sau.")
 	default:

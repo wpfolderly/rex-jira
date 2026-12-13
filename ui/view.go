@@ -208,43 +208,58 @@ func (m *Model) header(count int) string {
 }
 
 func (m *Model) footer(count int) string {
+	if m.search != nil {
+		return m.search.input.View()
+	}
 	if m.loading {
 		return ink(blue).Render(" Đang tải…  q thoát")
 	}
 	if m.err != nil && count > 0 {
 		return ink(coral).Render("! " + m.err.Error())
 	}
+	if m.notice != "" {
+		return ink(mint).Render(m.notice)
+	}
 	hint := func(key, label string) string { return ink(lavender).Bold(true).Render(key) + ink(muted).Render(label) }
 	if m.source == nil {
 		return hint("↑↓", " cuộn  ") + hint("Tab", " link  ") + hint("o", " mở  ") + hint("q", " thoát")
 	}
-	actions := hint("w", " workspace  ") + hint("r", " tải lại") + "   " + hint("q", " thoát")
-	if count == 0 {
-		return actions
+	if m.detail && m.read.current >= 0 && m.read.current < len(m.read.doc.links) {
+		return hint("o mở  ", m.read.doc.links[m.read.current].target)
 	}
-
+	if m.detail && m.read.message != "" && m.read.data.URL != "" {
+		return ink(amber).Render(m.read.message)
+	}
+	if m.width < 48 {
+		if m.detail {
+			return hint("c", " bình luận  ") + hint("s", " trạng thái  ") + hint("Esc", " về")
+		}
+		return hint("/", " tìm  ") + hint("c", " bình luận  ") + hint("s", " trạng thái  ") + hint("w", "  r  q")
+	}
+	nav := hint("/", " tìm  ")
 	if m.detail {
-		if m.read.message != "" && m.read.data.URL != "" {
-			return ink(amber).Render(m.read.message)
-		}
-		if m.read.current >= 0 && m.read.current < len(m.read.doc.links) {
-			return hint("o mở  ", m.read.doc.links[m.read.current].target)
-		}
-		if m.width < 72 {
-			return hint("↑↓", "  ") + hint("Tab", " link  ") + hint("o", " mở  ") + hint("w", "  ") + hint("Esc", " về")
-		}
-		return hint("↑↓", " cuộn  ") + hint("Tab", " chọn link  ") + hint("o", " mở  ") + hint("Esc", " về  ") + actions
+		nav = hint("Esc", " về  ")
+	} else if m.query != "" {
+		nav = hint("Esc", " xóa  ")
 	}
-	if m.width < 45 {
-		return hint("Tab", "  ") + hint("↑↓", "  ") + hint("Enter", "  ") + hint("w", "  ") + hint("r", "  ") + hint("q", "")
+	actions := hint("c", " bình luận  ") + hint("s", " trạng thái  ") + hint("w", " workspace  ")
+	if m.width < 68 {
+		actions = hint("c", " bình luận  ") + hint("s", " trạng thái  ") + hint("w", "  ")
 	}
-	if m.width < 77 {
-		return hint("Tab", " đổi cột  ") + hint("↑↓", " chọn  ") + hint("Enter", " mở  ") + hint("w", "  ") + hint("r", "  ") + hint("q", "")
+	if m.width >= 84 {
+		if m.detail {
+			nav += hint("Tab", " link  ") + hint("o", " mở  ")
+		} else {
+			nav += hint("Tab", " cột  ") + hint("Enter", " mở  ")
+		}
 	}
-	return hint("Tab", " đổi cột   ") + hint("↑↓ j/k", " chọn   ") + hint("Enter", " chi tiết   ") + actions
+	return nav + actions + hint("r", " tải lại  ") + hint("q", " thoát")
 }
 
 func (m *Model) View() string {
+	if m.manage != nil {
+		return m.managementView()
+	}
 	if m.work != nil {
 		return m.workView()
 	}
@@ -253,6 +268,9 @@ func (m *Model) View() string {
 	rows := make([]string, h)
 	if count == 0 {
 		message := "Không có công việc chưa giải quyết."
+		if m.query != "" {
+			message = "Không tìm thấy trong các task đã tải."
+		}
 		style := ink(mint)
 		if m.loading {
 			message = "Đang tải Jira…"
@@ -284,7 +302,21 @@ func (m *Model) View() string {
 	}
 	if m.height >= 9 {
 		rule := ink(border).Render(strings.Repeat("─", m.width))
-		rows = append(append([]string{rule}, rows...), rule)
+		lower := rule
+		if m.source != nil && m.width < 84 && count > 0 {
+			if m.detail {
+				lower = ink(muted).Render(" ↑↓ Cuộn   Tab Link   o Mở   w Workspace")
+			} else {
+				lower = ink(muted).Render(" Tab Cột   ↑↓ Chọn   Enter Mở   w Workspace")
+			}
+		}
+		if len(m.tabs) > 0 && !m.detail && (m.search != nil || m.query != "") {
+			lower = ink(muted).Render(fmt.Sprintf(" %d/%d đã tải · Enter lọc · Esc hủy", len(m.tabs[0].items), len(m.issues)))
+			if m.search == nil {
+				lower = ink(blue).Render(" / " + m.query + "  ·  Esc xóa")
+			}
+		}
+		rows = append(append([]string{rule}, rows...), lower)
 	}
 	if m.height >= 3 {
 		rows = append([]string{m.header(count)}, rows...)

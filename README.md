@@ -1,6 +1,6 @@
 # Rex Jira
 
-TUI chỉ đọc cho Jira Cloud. Chạy trong terminal Rex trên máy đang mở shell. Nếu pane kết nối máy Linux từ xa, hãy dùng binary Linux và cấu hình Jira trên máy đó.
+TUI cho Jira Cloud hỗ trợ tìm task, bình luận và chuyển trạng thái. Chạy trong terminal Rex trên máy đang mở shell. Nếu pane kết nối máy Linux từ xa, hãy dùng binary Linux và cấu hình Jira trên máy đó.
 
 ## Bắt đầu
 
@@ -30,6 +30,10 @@ Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run
 
 | Phím | Tác dụng |
 | --- | --- |
+| / | Lọc theo mã hoặc tiêu đề trong tất cả tab. Enter giữ bộ lọc, Esc hủy hoặc xóa bộ lọc đã áp dụng |
+| c | Xem bình luận của task đang chọn, mới nhất trước. ↑↓ cuộn, ←→ đổi trang, r tải lại |
+| a trong bình luận | Soạn bình luận. Enter xuống dòng, Ctrl+S gửi lên Jira, Esc quay lại |
+| s | Chọn bước chuyển trạng thái bằng ↑↓. Enter xem lại, Enter lần nữa xác nhận, Esc hủy |
 | j / ↓ và k / ↑ | Di chuyển hoặc cuộn chi tiết |
 | Enter / Esc | Mở mô tả toàn màn hình / về danh sách |
 | PgUp / PgDn | Cuộn theo trang |
@@ -38,6 +42,10 @@ Nếu đã cấp đủ ba biến, chỉ cần chạy `./rex-jira` hoặc `go run
 | o hoặc Enter trong chi tiết | Mở liên kết đã chọn, mặc định mở issue trên Jira |
 | r | Làm mới, giữ dữ liệu cũ nếu lỗi |
 | q hoặc Ctrl+C | Thoát kể cả khi đang tải |
+
+Tìm kiếm không phân biệt hoa thường, chỉ xét tối đa 50 task đã tải. Có thể mở bình luận và chuyển trạng thái từ danh sách hoặc chi tiết. Bình luận được gửi dưới dạng văn bản nhiều dòng với quyền hiển thị mặc định của Jira. Nếu gửi lỗi, bản nháp vẫn còn trong màn hình bình luận. Khi chưa rõ kết quả do mất kết nối, kiểm tra Jira trước khi gửi lại.
+
+Danh sách trạng thái lấy từ workflow Jira của từng task. Với bước yêu cầu thêm trường bắt buộc, hãy mở task trên Jira để nhập. Sau khi chuyển thành công, danh sách tự tải lại. Task đã có resolution sẽ rời danh sách chưa giải quyết.
 
 Khi mở chi tiết, ứng dụng tải mô tả và tệp đính kèm từ Jira Cloud. Trong Rex trên Mac, dùng Cmd + click vào liên kết, tên tệp hoặc ảnh. Với bàn phím, Tab chọn liên kết và hiện địa chỉ ở dòng dưới cùng. Khi chạy trên VPS trong Rex, ứng dụng dùng rex-open để mở trình duyệt phía máy khách. Trình duyệt cần có quyền truy cập Jira để đọc tệp riêng tư.
 

@@ -35,7 +35,7 @@ func statusOrder(name string) int {
 	}
 }
 
-func (m *Model) replace(issues []jira.Issue) {
+func (m *Model) rebuildTabs(issues []jira.Issue) {
 	previous := ""
 	remembered := make(map[string]string)
 	if len(m.tabs) > 0 {

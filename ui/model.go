@@ -22,6 +22,10 @@ type item struct{ jira.Issue }
 func (i item) FilterValue() string { return i.Key }
 
 type Model struct {
+	issues          []jira.Issue
+	query, notice   string
+	search          *searchBox
+	manage          *management
 	work            *workDialog
 	tabs            []*statusTab
 	activeTab       int
@@ -59,6 +63,8 @@ func (m *Model) selected() jira.Issue {
 }
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case managementResult:
+		return m, m.managed(v)
 	case prepared:
 		if v.dialog != m.work {
 			return m, nil
@@ -106,6 +112,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.resizeWork()
 		}
 		m.list.SetSize(m.listWidth(), m.bodyHeight())
+		if m.search != nil {
+			m.search.input.Width = max(1, m.width-4)
+		}
+		if m.manage != nil {
+			m.resizeManagement()
+		}
 		if m.detail {
 			m.renderReader()
 		}
@@ -120,6 +132,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.stopReader()
 		}
 	case tea.KeyMsg:
+		m.notice = ""
+		if m.manage != nil {
+			return m, m.manageKey(v)
+		}
+		if m.search != nil {
+			return m, m.searchUpdate(v)
+		}
+		if v.Paste {
+			return m, nil
+		}
 		if m.work != nil {
 			return m, m.workKey(v)
 		}
@@ -129,6 +151,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch v.String() {
 		case "q", "ctrl+c":
 			return m, tea.Quit
+		case "/":
+			if !m.detail && m.source != nil {
+				return m, m.startSearch()
+			}
+		case "c", "C", "s", "S":
+			if !m.loading && m.selected().Key != "" {
+				return m, m.beginManage(v.String() == "s" || v.String() == "S")
+			}
 		case "w", "W":
 			return m, m.beginWork()
 		case "r":
@@ -168,6 +198,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.loadDetail()
 			}
 		case "esc":
+			if !m.detail && m.query != "" {
+				m.query = ""
+				m.replace(m.issues)
+				return m, nil
+			}
 			m.stopReader()
 			m.detail = false
 		default:
@@ -186,6 +221,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.list.CursorUp()
 				}
 			}
+		}
+	default:
+		if m.search != nil {
+			return m, m.searchUpdate(msg)
+		}
+		if m.manage != nil && m.manage.writing {
+			return m, m.editComment(msg)
 		}
 	}
 	return m, nil
