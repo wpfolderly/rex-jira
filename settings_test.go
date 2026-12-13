@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -24,7 +25,7 @@ func TestParseSettings(t *testing.T) {
 }
 
 func TestHostCredential(t *testing.T) {
-	if os.Getenv("REX_JIRA_TEST_HOST_CREDS") != "1" {
+	if runtime.GOOS != "linux" || os.Getenv("REX_JIRA_TEST_HOST_CREDS") != "1" {
 		t.Skip("requires systemd host key")
 	}
 	t.Setenv("HOME", t.TempDir())

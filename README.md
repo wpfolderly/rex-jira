@@ -1,6 +1,6 @@
 # Rex Jira
 
-TUI chỉ đọc cho Jira Cloud. Chạy trong terminal Rex trên máy đang mở shell. Nếu pane kết nối máy Linux từ xa, hãy dùng binary Linux và đặt biến môi trường trên máy đó.
+TUI chỉ đọc cho Jira Cloud. Chạy trong terminal Rex trên máy đang mở shell. Nếu pane kết nối máy Linux từ xa, hãy dùng binary Linux và cấu hình Jira trên máy đó.
 
 ## Bắt đầu
 
@@ -8,7 +8,9 @@ Cần Go 1.26 trở lên khi biên dịch. Trong thư mục dự án, chạy `go
 
 Dùng [API token Atlassian không có scopes](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) và email tài khoản. Ứng dụng chỉ nhận URL site HTTPS dạng bên dưới. Token có scopes dùng gateway `api.atlassian.com/ex/jira/{cloudId}` và chưa được hỗ trợ. Nếu tổ chức cấm API token, hãy dừng ở bước cấu hình.
 
-Trong zsh trên Mac hoặc Bash, thay tên site và email, rồi nhập token khi được nhắc. Khối lệnh chạy trong shell con để token nhập vào không tồn tại trong shell chính.
+Chạy `./rex-jira --settings` để lưu cấu hình, sau đó mở `./rex-jira`.
+
+Nếu muốn dùng biến môi trường trong zsh trên Mac hoặc Bash, thay tên site và email, rồi nhập token khi được nhắc. Khối lệnh chạy trong shell con để token nhập vào không tồn tại trong shell chính.
 
 ```sh
 (
@@ -61,7 +63,12 @@ Trong Rex, nhấn **⌘⇧J** để mở thanh Jira bên phải hoặc chuyển 
 
 Dùng **Tab / Shift+Tab** để đổi ô và **⌘V** hoặc **Paste into Pane** để dán từng giá trị. Token hiển thị rõ kèm số ký tự. Khi Rex gửi sự kiện dán, token mới thay toàn bộ nội dung ô. Nếu đã lưu, form điền sẵn URL và email rồi chọn ô token. Để trống để giữ token khi URL và email không đổi. **Enter** xác thực và lưu, **Esc** hủy trước khi lưu. Khi xác thực lỗi, form giữ dữ liệu để sửa. Nếu sidebar đang chạy, nhấn **q** rồi mở lại bằng **⌘⇧J**.
 
-Tích hợp trên máy chủ Linux dùng `/usr/bin/systemd-creds` với khóa host và cần quyền truy cập khóa này. Tệp `~/.config/rex/rex-jira.cred` có quyền 0600. Quản trị viên máy chủ có thể giải mã. Sidebar ưu tiên tệp này. CLI ưu tiên biến môi trường nếu bất kỳ biến Jira nào được đặt.
+Ứng dụng lưu URL, email và token trên máy chạy tiến trình Rex Jira. Mỗi máy có cấu hình riêng.
+
+- **macOS** dùng Keychain của tài khoản hiện tại, service `com.wpfolderly.rex-jira`, account `default`. Cho phép truy cập Keychain khi macOS hỏi. Nếu từng dùng bản Linux, nhập cấu hình một lần trên Mac. Không sao chép tệp .cred.
+- **Linux** dùng `/usr/bin/systemd-creds` với khóa host và cần quyền truy cập khóa này. Tệp `~/.config/rex/rex-jira.cred` có quyền 0600. Quản trị viên máy chủ có thể giải mã.
+
+Sidebar ưu tiên cấu hình đã lưu. CLI ưu tiên biến môi trường nếu bất kỳ biến Jira nào được đặt.
 
 Để cài trên máy chủ, đặt dự án ở `~/projects/rex`, chạy `go build -o dist/rex-jira .`, chép `integration/jira.lua` vào `~/.config/rex/`, thêm `require("jira")` vào `~/.config/rex/init.lua` rồi chạy `rex config check && rex config reload`.
 

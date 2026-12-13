@@ -5,9 +5,9 @@ local function message(title)
 end
 
 local function read_settings()
-  local result = rex.exec({binary, "--settings-read"}, {timeout = 5})
+  local result = rex.exec({binary, "--settings-read"}, {timeout = 60})
   if not result or not result.ok then
-    message("Không đọc được cấu hình Jira. Kiểm tra rex-jira và systemd-creds.")
+    message("Không đọc được cấu hình Jira. Kiểm tra rex-jira và quyền truy cập kho thông tin đăng nhập.")
     return nil
   end
   return result.stdout or ""
@@ -34,7 +34,7 @@ local function configure(current)
   }
   if not token then return false end
   local result = rex.exec({binary, "--settings-save"}, {
-    stdin = table.concat({site, account, token}, "\n"), timeout = 25
+    stdin = table.concat({site, account, token}, "\n"), timeout = 90
   })
   if not result or not result.ok then
     local reason = result and result.stderr or ""

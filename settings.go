@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"rex-jira/jira"
@@ -23,6 +24,9 @@ func (s settings) client() (*jira.Client, error) {
 }
 
 func credentialPath() (string, error) {
+	if runtime.GOOS == "darwin" {
+		return keychainService, nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -45,18 +49,25 @@ func crypt(data []byte, encrypt bool) ([]byte, error) {
 }
 
 func loadSettings(path string) (settings, error) {
-	var s settings
+	if path == keychainService {
+		return loadKeychain()
+	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		return settings{}, nil
 	}
 	if err != nil {
-		return s, err
+		return settings{}, err
 	}
 	raw, err := crypt(data, false)
 	if err != nil {
-		return s, err
+		return settings{}, err
 	}
+	return decodeSettings(raw)
+}
+
+func decodeSettings(raw []byte) (settings, error) {
+	var s settings
 	if json.Unmarshal(raw, &s) != nil || s.Token == "" {
 		return settings{}, errors.New("Cấu hình Jira không hợp lệ")
 	}
@@ -67,6 +78,9 @@ func storeSettings(path string, s settings) error {
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return err
+	}
+	if path == keychainService {
+		return saveKeychain(raw)
 	}
 	data, err := crypt(raw, true)
 	if err != nil {
